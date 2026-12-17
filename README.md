@@ -1,30 +1,37 @@
 # Anubis
 
-Terminal d'intervention disque : explorer des volumes illisibles nativement, vérifier qu'un disque ne ment pas sur sa capacité, et l'effacer proprement. Interface 100 % clavier.
+*English · [Français](README.fr.md)*
 
-## Structure
+A disk intervention terminal: explore volumes the host OS cannot read, check that a disk does not lie about its capacity, and wipe it properly. Keyboard-only interface.
 
-| Dossier | Rôle |
+## Layout
+
+| Folder | Role |
 |---|---|
-| `crates/anubis-legit` | Détection des disques contrefaits (ex-DiskLegit) : bibliothèque + CLI `disklegit` |
-| `app/src-tauri` | Application de bureau (Tauri 2, fenêtre sans bordure) |
+| `crates/anubis-i18n` | String catalog shared by the core and the UI (English first, French translation) |
+| `crates/anubis-legit` | Counterfeit drive detection (formerly DiskLegit): library + `disklegit` CLI |
+| `app/src-tauri` | Desktop app (Tauri 2, frameless window) |
 | `app/ui` | Interface (`index.html`) |
 
-## Lancer
+## Run
 
 ```bash
-cargo run -p anubis                     # l'application
-cargo run -p anubis-legit               # la CLI DiskLegit (sudo pour un vrai test)
+cargo run -p anubis                     # the app
+cargo run -p anubis-legit               # the DiskLegit CLI (sudo for a real check)
 cargo run -p anubis-legit --example list_drives
 ```
 
-L'interface s'ouvre aussi dans un navigateur, en mode démo : servez la racine du dépôt (`python3 -m http.server`) puis ouvrez `/app/ui/` (`?lang=fr` pour le français). Les textes viennent de `crates/anubis-i18n/locales`.
+The interface also opens in a browser, in demo mode: serve the repository root (`python3 -m http.server`), then open `/app/ui/` (`?lang=fr` for French). Its strings come from `crates/anubis-i18n/locales`.
 
-## Clavier
+## Keyboard
 
-`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo
+`↑↓ ←→` navigate · `⏎` confirm · `Esc` back · `1-3` menu shortcuts · `D` (menu) live system / demo · `F3` frame counter
 
-## État
+## Language
 
-- Réel : liste des disques, verrou du disque système (disque de l'OS et disque d'Anubis).
-- Simulé : exploration, vérification d'authenticité depuis l'interface, effacement.
+The interface and the messages are in English by default, and in French when the system is. `ANUBIS_LANG=fr` or `ANUBIS_LANG=en` forces the language.
+
+## Status
+
+- Real: the drive list and the system disk lock (the OS disk and the disk Anubis runs from).
+- Simulated: exploring, the authenticity check from the interface, wiping.
