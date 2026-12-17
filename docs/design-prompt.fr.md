@@ -1,5 +1,7 @@
 # Prompt — refonte UI/UX dans l'esprit « Anubis »
 
+*[English](design-prompt.md) · Français*
+
 > Copie tout ce qui suit la ligne dans le projet à refondre, puis remplis la section **Contexte du projet**.
 
 ---
@@ -34,7 +36,7 @@ Fond quasi noir, une couleur principale néon, une couleur d'alerte, deux couleu
 | Texte secondaire / libellés | `#4f6f7c` |
 | Traits de cadre | `rgba(25,243,255,.26)` |
 
-- Halo léger sur le texte (`text-shadow` cyan à faible opacité) ; halo plus fort uniquement sur l'élément sélectionné.
+- Halo (`text-shadow` cyan à faible opacité) sur les titres, les résultats et l'élément sélectionné seulement ; le texte courant n'en a pas.
 - Le magenta est réservé à ce qui est dangereux ou corrompu. Il ne sert jamais à décorer.
 
 ## Typographie
@@ -77,11 +79,12 @@ L'interface doit rester fluide sur une machine moyenne.
 
 - N'animer **que `transform` et `opacity`**. Jamais de `filter`, `blur`, `clip-path`, `box-shadow` animés, ni de `mix-blend-mode` plein écran.
 - Le texte s'anime en réécrivant son contenu (pas un élément par lettre) : le nombre d'objets animés reste celui des cadres.
-- Une seule boucle `requestAnimationFrame` partagée pour le déchiffrage du texte, et une réécriture du texte limitée à environ 20 fois par seconde.
-- Décor de fond pré-rendu une fois, animé à 30 images/s au plus.
+- Une seule boucle `requestAnimationFrame` partagée pour le déchiffrage du texte, à la fréquence de l'écran.
+- Décor de fond : la partie statique est pré-rendue une fois ; les mouvements dépendent du temps écoulé, pas du nombre d'images.
+- Dans un canvas, préparer les couleurs à l'avance plutôt que de construire une chaîne par case et par image.
 - Pas de filtre cathodique ni de calque plein écran par-dessus l'interface.
 - Transitions courtes : sortie ≈ 0,35 s, clavier actif dès l'apparition du nouvel écran, texte entièrement écrit en moins de 0,8 s.
-- Mesurer avant et après : aucune image au-delà de 40 ms pendant une transition.
+- Mesurer avant et après, avec un compteur d'images caché (F3) : aucune image au-delà de 40 ms pendant une transition.
 
 ## À éviter
 
