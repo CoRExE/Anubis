@@ -724,6 +724,8 @@ function CleanConfirm({d,mode}){
   }};
 }
 function eta(sec){if(!sec||!isFinite(sec))return '—';sec=Math.round(sec);const hh=sec/3600|0,mm=(sec%3600)/60|0,ss=sec%60;return hh?`${hh} h ${String(mm).padStart(2,'0')} min`:mm?`${mm} min ${String(ss).padStart(2,'0')} s`:`${ss} s`}
+// Teintes des blocs libres, calculées une fois au lieu d'une chaîne de couleur par case et par image.
+const FREE_SHADES=Array.from({length:24},(_,i)=>`rgba(25,243,255,${(.16+.14*i/23).toFixed(3)})`);
 function Wipe({d,mode}){
   const full=mode==='full',COLS=80,ROWS=48,N=COLS*ROWS;
   const target=full?(d.legit==='fake'?31.9:d.gb):d.freeGb;
@@ -758,7 +760,7 @@ function Wipe({d,mode}){
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     const cw=W/COLS,chh=H/ROWS,gp=Math.max(1,cw*.2),t=performance.now();
     for(let i=0;i<N;i++){const x=(i%COLS)*cw,y=(i/COLS|0)*chh,st=cells[i];
-      if(st===0){g.fillStyle=`rgba(25,243,255,${.16+.14*Math.sin(i*12.9898+t/400)**2})`}
+      if(st===0)g.fillStyle=FREE_SHADES[(Math.sin(i*12.9898+t/400)**2*(FREE_SHADES.length-1)+.5)|0];
       else if(st===1)g.fillStyle='rgba(43,107,255,.75)';
       else g.fillStyle='rgba(61,255,154,.32)';
       g.fillRect(x+gp/2,y+gp/2,cw-gp,chh-gp);
