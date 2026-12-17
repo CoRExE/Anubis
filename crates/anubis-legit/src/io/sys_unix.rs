@@ -116,8 +116,10 @@ impl DeviceImpl {
             use std::os::fd::AsRawFd;
             let fd = self.file.as_raw_fd();
             let mut size: u64 = 0;
-            // BLKGETSIZE64
-            let res = unsafe { libc::ioctl(fd, 0x80081272, &mut size) };
+            // BLKGETSIZE64. The ioctl request type is c_ulong on glibc and c_int on
+            // musl: `as _` keeps the same bit pattern for both.
+            const BLKGETSIZE64: u32 = 0x8008_1272;
+            let res = unsafe { libc::ioctl(fd, BLKGETSIZE64 as _, &mut size) };
             if res == 0 {
                 return Ok(size);
             }
