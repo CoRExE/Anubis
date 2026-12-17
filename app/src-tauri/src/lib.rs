@@ -70,10 +70,32 @@ fn host_info() -> HostInfo {
     }
 }
 
+/// The UI's strings: the active language's catalog and the English one it falls back to.
+#[derive(Serialize)]
+struct Catalog {
+    lang: &'static str,
+    strings: &'static str,
+    fallback: &'static str,
+}
+
+#[tauri::command]
+fn i18n_catalog() -> Catalog {
+    let lang = anubis_i18n::language();
+    Catalog {
+        lang: lang.code(),
+        strings: lang.json(),
+        fallback: anubis_i18n::Language::English.json(),
+    }
+}
+
 pub fn run() {
     anubis_i18n::init_from_system();
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![list_drives, host_info])
+        .invoke_handler(tauri::generate_handler![
+            list_drives,
+            host_info,
+            i18n_catalog
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Anubis");
 }
