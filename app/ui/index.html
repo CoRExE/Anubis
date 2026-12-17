@@ -35,6 +35,8 @@ body.live #hud{opacity:1}
 .hl{position:absolute;top:8px;font-size:10px;letter-spacing:.2em;color:var(--dim);white-space:nowrap}
 .hl.tl{left:16px}.hl.tl b{color:var(--cy);font-weight:normal}
 .hl.tr{right:16px}
+#fps{right:16px;color:var(--am);display:none}
+body.fps #clock{display:none}
 @keyframes blink{50%{opacity:0}}
 
 /* ---------- Panels ---------- */
@@ -172,6 +174,7 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bez
 <div id="hud">
   <div class="hl tl">ANUBIS<b>://</b> <span id="hudstat">SONDAGE…</span></div>
   <div class="hl tr" id="clock"></div>
+  <div class="hl" id="fps"></div>
 </div>
 <div id="stage"></div>
 <div id="toast"></div>
@@ -362,11 +365,22 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   e.preventDefault();
+  if(e.key==='F3'){toggleFps();return}
   if(document.body.classList.contains('off')){if(e.key==='Enter')location.reload();return}
   // Pendant une transition, seules les flèches sont mémorisées (jamais ⏎ : pas de validation à l'aveugle).
   if(busy){if(e.key.startsWith('Arrow'))queued=e;return}
   cur&&cur.key&&cur.key(e);
 });
+/* Compteur d'images (F3) : images par seconde et pire image de la dernière demi-seconde. */
+let fpsOn=false;
+function toggleFps(){
+  fpsOn=!fpsOn;const el=$('#fps');el.style.display=fpsOn?'block':'none';document.body.classList.toggle('fps',fpsOn);if(!fpsOn)return;
+  let last=performance.now(),t0=last,n=0,worst=0;
+  (function f(now){if(!fpsOn)return;
+    const dt=now-last;last=now;n++;worst=Math.max(worst,dt);
+    if(now-t0>=500){el.textContent=`${Math.round(n*1000/(now-t0))} FPS · MAX ${worst.toFixed(1)} MS`;t0=now;n=0;worst=0}
+    requestAnimationFrame(f)})(last);
+}
 let toastT;
 function toast(msg,bad){const t=$('#toast');t.className=bad?'bad':'';t.textContent=msg;t.style.display='block';
   t.animate([{opacity:0,transform:'translateX(-50%) scale(1,.05)'},{opacity:1,transform:'translateX(-50%)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});
