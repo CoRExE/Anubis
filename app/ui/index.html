@@ -250,7 +250,7 @@ const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
 function adaptDrive(d){
   return {id:d.id,path:d.path,name:(d.model||d.id).toUpperCase(),size:fmtBytes(d.sizeBytes),gb:d.sizeBytes/1e9,
     fs:'—',bus:d.removable?'EXTERNE':'INTERNE',used:null,free:'—',freeGb:null,sys:d.system,legit:d.system?'sys':'unk',
-    host:['warn','analyse à venir'],anubis:'anubis-fs · en développement',rate:d.removable?.1:1.5,real:true};
+    host:['warn','analyse à venir'],anubis:'anubis-fs · en développement',rate:d.removable?.1:1.5,live:true};   // live = disque de cette machine (≠ real : capacité réelle d'un faux disque)
 }
 const probe=TAURI
   ?Promise.all([TAURI.core.invoke('list_drives'),TAURI.core.invoke('host_info')])
@@ -578,9 +578,9 @@ function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
 function Explorer(){
   return tableScreen({title:'<b>EXPLORER</b> // SÉLECTION DU VOLUME',crumb:'ANUBIS ▸ EXPLORER',detail:detailExplore,
     keyList:[['↑↓','VOLUME'],['⏎','OUVRIR'],['V','VÉRIFIER L\'AUTHENTICITÉ'],['ESC','RETOUR']],
-    onEnter:d=>d.real?realOnly('EXPLORATION RÉELLE — PILOTES ANUBIS-FS EN DÉVELOPPEMENT · [D] AU MENU POUR LA DÉMO'):go(Browser,d),back:Menu,
+    onEnter:d=>d.live?realOnly('EXPLORATION RÉELLE — PILOTES ANUBIS-FS EN DÉVELOPPEMENT · [D] AU MENU POUR LA DÉMO'):go(Browser,d),back:Menu,
     onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast('⛔ VÉRIFICATION INTERDITE SUR LE DISQUE SYSTÈME',1);shake($('#det'))}
-      else if(d.real)realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');else go(Legit,d)}}});
+      else if(d.live)realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');else go(Legit,d)}}});
 }
 
 /* =================================================================== BROWSER */
@@ -766,7 +766,7 @@ function CleanConfirm({d,mode}){
   </div>`);
   return {el,key(e){
     if(e.key==='Escape')return go(CleanMode,d);
-    if(e.key==='Enter'&&d.real){shake($('.confirm',el));toast('EFFACEMENT RÉEL DÉSACTIVÉ DANS CETTE VERSION',1);return}
+    if(e.key==='Enter'&&d.live){shake($('.confirm',el));toast('EFFACEMENT RÉEL DÉSACTIVÉ DANS CETTE VERSION',1);return}
     if(!full){if(e.key==='Enter')go(Wipe,{d,mode});return}
     const box=$('.confirm',el);
     if(e.key==='Backspace')typed=typed.slice(0,-1);
