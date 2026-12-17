@@ -604,10 +604,12 @@ function Browser(d){
 }
 
 /* =================================================================== LEGIT */
-function Legit(d){
+function Legit(arg){
+  // arg = disque, ou {d,then:'clean'} quand la vérification est un préalable au nettoyage
+  const {d,then}=arg.d?arg:{d:arg},clean=then==='clean';
   const COLS=64,ROWS=16,N=COLS*ROWS;
   const el=h(`<div class="screen">
-    <div class="title-bar"><div class="t"><b>ANUBIS-LEGIT</b> // VÉRIFICATION D'AUTHENTICITÉ</div><div class="crumb">${d.id} · ${d.name}</div></div>
+    <div class="title-bar"><div class="t"><b>ANUBIS-LEGIT</b> // VÉRIFICATION D'AUTHENTICITÉ</div><div class="crumb">${clean?'ANUBIS ▸ NETTOYER ▸ '+d.id+' ▸ VÉRIFICATION PRÉALABLE':d.id+' · '+d.name}</div></div>
     <div class="split">
       <div class="panel gridbox"><div class="ph"><span>CARTE DES POINTS DE CONTRÔLE</span><span>${N} × 4 Ko</span></div><canvas class="pop"></canvas></div>
       <div class="panel">
@@ -667,9 +669,14 @@ function Legit(d){
       ?`<div class="panel result bad"><div class="rt">⚠ CONTREFAÇON DÉTECTÉE</div>Ce volume annonce ${d.size} mais n'en contient réellement que ≈ ${d.real}. Au-delà, le contrôleur écrase les anciennes données en boucle.</div>`
       :`<div class="panel result good"><div class="rt">✓ VOLUME LÉGITIME</div>Les ${N} points de contrôle ont été relus à l'identique. La capacité annoncée (${d.size}) est réelle.</div>`;
     decorate(r);burst();r.animate([{opacity:0,transform:'scale(1,.05)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});scrambleAll(r,80,12,300);
-    $('.keys',el).innerHTML='<span><kbd>⏎</kbd>RETOUR AUX VOLUMES</span><span><kbd>ESC</kbd>RETOUR</span>';
+    $('.keys',el).innerHTML=clean
+      ?'<span><kbd>⏎</kbd>CONTINUER VERS LE NETTOYAGE</span><span><kbd>ESC</kbd>CHANGER DE CIBLE</span>'
+      :'<span><kbd>⏎</kbd>RETOUR AUX VOLUMES</span><span><kbd>ESC</kbd>RETOUR</span>';
   };
-  s.key=e=>{if(e.key==='Escape'||e.key==='Enter'){if(done)go(Explorer);else toast('◈ PATIENTEZ — LES SECTEURS D\'ORIGINE DOIVENT ÊTRE RESTAURÉS')}};
+  s.key=e=>{if(e.key!=='Escape'&&e.key!=='Enter')return;
+    if(!done)return toast('◈ PATIENTEZ — LES SECTEURS D\'ORIGINE DOIVENT ÊTRE RESTAURÉS');
+    if(!clean)return go(Explorer);
+    go(e.key==='Enter'?CleanMode:CleanPick,d)};
   return s;
 }
 
@@ -681,37 +688,46 @@ function detailClean(d){
    <div class="ph"><span>MODES DISPONIBLES</span><span></span></div>
    <div class="kv"><span>SÉCURISÉ</span><b class="c-ok">✓ ${d.free} à assainir</b><span>COMPLET</span><b class="${d.sys?'c-bad':'c-ok'}">${d.sys?'⛔ verrouillé':'✓ '+d.size+' à zéro'}</b></div>
    ${d.sys?`<div class="warnbox">⛔ DISQUE SYSTÈME — Anubis s'exécute depuis ce volume. Seul le nettoyage sécurisé de l'espace libre est autorisé.</div>`:''}
-   ${d.legit==='fake'?`<div class="warnbox">⚠ Volume contrefait : seuls ≈ ${d.real} existent physiquement. L'effacement sera limité à la capacité réelle.</div>`:''}
-   ${d.legit==='unk'?`<div class="warnbox" style="color:var(--am);border-color:rgba(255,184,0,.5);background:rgba(255,184,0,.06)">◈ Authenticité non vérifiée — un disque contrefait peut fausser l'effacement.</div>`:''}`;
+   ${d.legit==='fake'?`<div class="warnbox">⚠ Volume contrefait : seuls ≈ ${d.real} existent physiquement. Nettoyage sécurisé interdit : l'espace « libre » annoncé n'existe pas, l'écrire écraserait les fichiers réels. Remise à zéro limitée à la capacité réelle.</div>`:''}
+   ${d.legit==='unk'?`<div class="warnbox" style="color:var(--am);border-color:rgba(255,184,0,.5);background:rgba(255,184,0,.06)">◈ Authenticité non vérifiée — anubis-legit sera lancé avant le choix du mode.</div>`:''}`;
 }
 function CleanPick(){
   return tableScreen({title:'<b>NETTOYER</b> // SÉLECTION DE LA CIBLE',crumb:'ANUBIS ▸ NETTOYER',detail:detailClean,
-    keyList:[['↑↓','VOLUME'],['⏎','CHOISIR'],['ESC','RETOUR']],onEnter:d=>go(CleanMode,d),back:Menu});
+    keyList:[['↑↓','VOLUME'],['⏎','CHOISIR'],['ESC','RETOUR']],back:Menu,
+    onEnter:d=>{
+      if(d.legit!=='unk')return go(CleanMode,d);          // vérifié, ou disque système (protégé autrement)
+      if(d.live)return realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');
+      toast('◈ VÉRIFICATION D\'AUTHENTICITÉ OBLIGATOIRE AVANT TOUT EFFACEMENT');
+      go(Legit,{d,then:'clean'});
+    }});
 }
 function CleanMode(d){
+  const fake=d.legit==='fake';   // l'espace libre d'un contrefait est fictif : l'écrire détruirait les vrais fichiers
   const el=h(`<div class="screen">
     <div class="title-bar"><div class="t"><b>NETTOYER</b> // MODE D'EFFACEMENT</div><div class="crumb">ANUBIS ▸ NETTOYER ▸ ${d.id}</div></div>
     <div class="cards">
-      <div class="card panel" data-m="secure">
+      <div class="card panel${fake?' locked':''}" data-m="secure">
         <div class="ck">MODE 01</div><div class="ct">SÉCURISÉ</div><div class="cs">ESPACE LIBRE UNIQUEMENT</div>
         <div class="cd">Écrase chaque bloc que le système de fichiers considère comme libre. Vos fichiers restent intacts ; les fichiers supprimés deviennent définitivement irrécupérables. Idéal avant de revendre ou de prêter un disque.</div>
-        <div class="kv"><span>CIBLE</span><b>${d.free} libres</b><span>FICHIERS</span><b class="c-ok">conservés</b><span>MÉTHODE</span><b>1 passe · vérification</b></div>
+        ${fake?`<div class="lock">⛔ VERROUILLÉ — ${d.id} est contrefait. Ses ${d.free} « libres » n'existent pas : le contrôleur les replierait sur les ≈ ${d.real} réels et écraserait vos fichiers.</div>`:
+        `<div class="kv"><span>CIBLE</span><b>${d.free} libres</b><span>FICHIERS</span><b class="c-ok">conservés</b><span>MÉTHODE</span><b>1 passe · vérification</b></div>`}
       </div>
       <div class="card panel red${d.sys?' locked':''}" data-m="full">
         <div class="ck">MODE 02</div><div class="ct">COMPLET</div><div class="cs">REMISE À ZÉRO INTÉGRALE</div>
         <div class="cd">Chaque secteur du disque est réécrit à 0x00, table de partitions comprise. Le disque ressort vierge, comme sorti d'usine.</div>
         ${d.sys?`<div class="lock">⛔ VERROUILLÉ — ${d.id} héberge le système d'exploitation et Anubis lui-même. La remise à zéro est interdite sur ce volume.</div>`:
-        `<div class="kv"><span>CIBLE</span><b>${d.size} · tout le disque</b><span>FICHIERS</span><b class="c-bad">détruits</b><span>RÉVERSIBLE</span><b class="c-bad">NON</b></div>`}
+        `<div class="kv"><span>CIBLE</span><b>${fake?'≈ '+d.real+' réels':d.size+' · tout le disque'}</b><span>FICHIERS</span><b class="c-bad">détruits</b><span>RÉVERSIBLE</span><b class="c-bad">NON</b></div>`}
       </div>
     </div>
     ${keys([['←→','MODE'],['⏎','CONTINUER'],['ESC','RETOUR']])}
   </div>`);
-  const cards=[...el.querySelectorAll('.card')];let sel=0;
+  const cards=[...el.querySelectorAll('.card')];let sel=fake?1:0;
   const paint=()=>cards.forEach((c,i)=>c.classList.toggle('sel',i===sel));paint();
   return {el,key(e){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       const n=e.key==='ArrowLeft'?0:1;
       if(n===1&&d.sys){shake(cards[1]);toast('⛔ REMISE À ZÉRO INTERDITE SUR LE DISQUE SYSTÈME',1);return}
+      if(n===0&&fake){shake(cards[0]);toast('⛔ NETTOYAGE SÉCURISÉ INTERDIT SUR UN VOLUME CONTREFAIT',1);return}
       if(n!==sel){sel=n;paint();sweep(cards[sel])}}
     else if(e.key==='Enter')go(CleanConfirm,{d,mode:sel?'full':'secure'});
     else if(e.key==='Escape')go(CleanPick);
@@ -724,7 +740,7 @@ function CleanConfirm({d,mode}){
     <div class="panel confirm${full?' result bad':''}">
       <div class="ph"><span>${full?'ACTION IRRÉVERSIBLE':'RÉCAPITULATIF'}</span><span>${d.id}</span></div>
       <div class="big">${d.name}</div>
-      <div class="kv" style="margin:18px 0;max-width:520px"><span>VOLUME</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>ZONE</span><b>${full?'disque entier':d.free+' d\'espace libre'}</b><span>FICHIERS EXISTANTS</span><b class="${full?'c-bad':'c-ok'}">${full?'détruits':'intacts'}</b><span>DURÉE ESTIMÉE</span><b>${eta((full?d.gb:d.freeGb)/d.rate)}</b></div>
+      <div class="kv" style="margin:18px 0;max-width:520px"><span>VOLUME</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>ZONE</span><b>${full?(d.legit==='fake'?'≈ '+d.real+' réels (contrefait)':'disque entier'):d.free+' d\'espace libre'}</b><span>FICHIERS EXISTANTS</span><b class="${full?'c-bad':'c-ok'}">${full?'détruits':'intacts'}</b><span>DURÉE ESTIMÉE</span><b>${eta((full?(d.legit==='fake'?31.9:d.gb):d.freeGb)/d.rate)}</b></div>
       ${full?`<div style="color:#ffb3c8;line-height:1.7;margin-bottom:18px">Toutes les données de ce disque seront détruites, partitions comprises. Aucun logiciel de récupération ne pourra les retrouver.</div>
       <div style="letter-spacing:.15em;font-size:12px;margin-bottom:10px">TAPEZ <span style="color:#fff">${d.id}</span> POUR CONFIRMER</div>
       <div><span class="inp"><span id="typed" data-ns></span><span class="caret">█</span></span></div>`:
