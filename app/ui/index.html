@@ -395,14 +395,15 @@ const keys=list=>`<div class="keys">${list.map(([k,l])=>`<span><kbd>${k}</kbd>${
     for(const [cv,cx] of [[c,g],[grid,gg]]){cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
     gg.fillStyle='rgba(25,243,255,.08)';for(let x=S/2;x<W;x+=S)for(let y=S/2;y<H;y+=S)gg.fillRect(x,y,1,1)}
   rs();new ResizeObserver(rs).observe($('#win'));const lit=[],pk=[];let last=0;
+  // À la fréquence de l'écran ; les mouvements dépendent du temps écoulé, pas du nombre d'images.
   (function f(now){requestAnimationFrame(f);
-    if(now-last<33)return;last=now;          // 30 images/s suffisent pour ce décor
+    const k=Math.min(4,(now-last)/(1000/30));last=now;   // k = 1 pour une image à 30 Hz
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(grid,0,0);
     const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);
-    if(Math.random()<.3)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
-    for(let i=lit.length-1;i>=0;i--){const p=lit[i];p.l-=.028;if(p.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${p.l*.55})`;g.fillRect(p.x-1,p.y-1,3,3)}
-    if(Math.random()<.02)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(40,140)});
-    for(let i=pk.length-1;i>=0;i--){const p=pk[i];p.x+=p.v;if(p.x-p.len>W){pk.splice(i,1);continue}
+    if(Math.random()<.3*k)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
+    for(let i=lit.length-1;i>=0;i--){const p=lit[i];p.l-=.028*k;if(p.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${p.l*.55})`;g.fillRect(p.x-1,p.y-1,3,3)}
+    if(Math.random()<.02*k)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(40,140)});
+    for(let i=pk.length-1;i>=0;i--){const p=pk[i];p.x+=p.v*k;if(p.x-p.len>W){pk.splice(i,1);continue}
       const gr=g.createLinearGradient(p.x-p.len,0,p.x,0);gr.addColorStop(0,'rgba(25,243,255,0)');gr.addColorStop(1,'rgba(25,243,255,.4)');g.fillStyle=gr;g.fillRect(p.x-p.len,p.y,p.len,1)}
   })(0);
   const pad=n=>String(n).padStart(2,'0');
