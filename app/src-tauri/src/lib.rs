@@ -89,7 +89,7 @@ fn i18n_catalog() -> Catalog {
 }
 
 pub fn run() {
-    anubis_i18n::init_from_system();
+    anubis_i18n::init();
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             list_drives,
