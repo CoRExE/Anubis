@@ -64,8 +64,8 @@ Fond quasi noir, une couleur principale néon, une couleur d'alerte, deux couleu
 ## Mouvement
 
 1. **Démarrage** : un journal de chargement défile ligne par ligne (`[module] description ....... OK`, statuts colorés), avec un flux hexadécimal sur le côté et une barre de progression. Puis le logo apparaît en glitch, suivi d'une ligne « SYSTÈME OPÉRATIONNEL » au curseur clignotant. `⏎` passe l'animation.
-2. **Sortie d'écran (désassemblage)** : l'écran entier se décompose. Les titres se cassent lettre par lettre, le reste du texte mot par mot ; les morceaux se corrompent en glyphes aléatoires et s'envolent en tournoyant vers l'extérieur et le bas. Les cadres se replient en une ligne horizontale, puis en un point.
-3. **Entrée d'écran (assemblage)** : les cadres se déplient (point → ligne → rectangle) en cascade, et le texte se « déchiffre » de haut en bas : des caractères aléatoires se résolvent en texte final.
+2. **Entrée d'écran (assemblage)** : les cadres se déplient (point → ligne → rectangle) en cascade, et le texte s'écrit de haut en bas : des caractères aléatoires se résolvent en texte final, de gauche à droite.
+3. **Sortie d'écran** : l'entrée rembobinée, et rien d'autre. Le texte s'efface en se brouillant, de bas en haut et de droite à gauche, puis les cadres se replient en ligne puis en point. Une seule grammaire d'animation pour apparaître et disparaître : pas de morceaux qui s'envolent ni de rotations.
 4. **Micro-glitchs** : une secousse brève de l'écran à chaque transition, et un léger scintillement aléatoire toutes les quelques secondes.
 5. Les rafraîchissements internes (changer de sélection, d'onglet) utilisent un mini-déchiffrage, jamais la grande transition.
 
@@ -74,7 +74,7 @@ Fond quasi noir, une couleur principale néon, une couleur d'alerte, deux couleu
 L'interface doit rester fluide sur une machine moyenne.
 
 - N'animer **que `transform` et `opacity`**. Jamais de `filter`, `blur`, `clip-path`, `box-shadow` animés, ni de `mix-blend-mode` plein écran.
-- **Borner le nombre d'éléments animés** (environ 150 au plus par transition). Au-delà, faire disparaître le reste par salves (changement de visibilité), sans objet d'animation.
+- Le texte s'anime en réécrivant son contenu (pas un élément par lettre) : le nombre d'objets animés reste celui des cadres.
 - Une seule boucle `requestAnimationFrame` partagée pour le déchiffrage du texte, et une réécriture du texte limitée à environ 20 fois par seconde.
 - Décor de fond pré-rendu une fois, animé à 30 images/s au plus.
 - Pas de filtre cathodique ni de calque plein écran par-dessus l'interface.

@@ -23,7 +23,6 @@ html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mo
 #drag{position:fixed;top:0;left:0;right:0;height:30px;z-index:70;cursor:default}
 body.burst #stage{animation:burst .24s steps(3)}
 @keyframes burst{0%{transform:none}33%{transform:translate(-7px,2px) skewX(5deg)}66%{transform:translate(6px,-2px)}100%{transform:none}}
-.dis,.dis *{text-shadow:none!important}
 body.micro #stage{animation:micro .1s steps(2)}
 @keyframes micro{50%{opacity:.82;transform:translateX(2px)}}
 
@@ -48,7 +47,6 @@ body.live #hud{opacity:1}
 .ph{font-size:11px;letter-spacing:.28em;color:var(--cy);margin-bottom:12px;display:flex;justify-content:space-between}
 .ph::before{content:"▍";margin-right:6px}
 .ph span:last-child{color:var(--dim)}
-.ch{display:inline-block;white-space:pre}
 
 .title-bar{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
 .title-bar .t{font-family:var(--disp);font-size:22px;letter-spacing:.25em;color:#e8fdff}
@@ -283,18 +281,19 @@ function scrTick(now){
   for(const j of scrJobs){
     if(now<j.t0)continue;
     const p=Math.min(1,(now-j.t0)/j.dur);
-    if(p>=1){j.node.nodeValue=j.final;scrJobs.delete(j);j.res();continue}
+    if(p>=1){j.node.nodeValue=j.out?blank(j.final):j.final;scrJobs.delete(j);j.res();continue}
     if(now<j.tUp)continue;
     j.tUp=now+45;
-    const rev=Math.floor(p*j.n);let s=j.final.slice(0,rev);
+    // Écriture : le texte se résout de gauche à droite. Effacement : l'inverse exact.
+    const rev=Math.floor((j.out?1-p:p)*j.n);let s=j.final.slice(0,rev);
     for(let i=rev;i<j.n;i++){const c=j.final[i];s+=/\s/.test(c)?c:(i<rev+4?rg():' ')}
     j.node.nodeValue=s;
   }
   scrRAF=scrJobs.size?requestAnimationFrame(scrTick):0;
 }
-function scrambleNode(node,final,delay,dur){
+function scrambleNode(node,final,delay,dur,out=false){
   return new Promise(res=>{
-    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,tUp:0});
+    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,tUp:0,out});
     if(!scrRAF)scrRAF=requestAnimationFrame(scrTick);
   });
 }
@@ -310,8 +309,6 @@ function decorate(root){
    Règle de performance : on n'anime QUE transform et opacity (gérés par le
    compositeur GPU, sans repeint). Pas de filter, pas de blur, pas de
    clip-path, et un nombre borné d'éléments animés. */
-const FX={maxFly:160};                 // pièces qui s'envolent vraiment
-const HEAD='.mt,.ct,.big,.rt,.title-bar .t,.phase';   // découpés lettre par lettre
 const BD_OPEN=[{transform:'scale(0,.006)',opacity:0},{transform:'scale(1,.006)',opacity:1,offset:.45},{transform:'scale(1,1)',opacity:1}];
 const BD_CLOSE=[...BD_OPEN].reverse();
 
@@ -323,55 +320,26 @@ async function assemble(root){
   root.querySelectorAll('[data-ns]').forEach(p=>p.animate([
     {opacity:0,transform:'scale(1.4,.02)'},{opacity:1,transform:'scale(1,.02)',offset:.3},
     {transform:'scale(1,1.15) skewX(-12deg)',offset:.6},{transform:'none',opacity:1}],{duration:650,delay:100,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
-  const pos=nodes.map((n,i)=>{const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return{i,y:Math.round(b.top/6),x:b.left}});
-  pos.sort((a,b)=>(a.y-b.y)||(a.x-b.x));
-  const st=Math.min(26,900/Math.max(1,pos.length));
-  await Promise.all(pos.map((p,k)=>scrambleNode(nodes[p.i],finals[p.i],140+k*st,Math.max(180,Math.min(650,finals[p.i].length*14)))));
+  const order=textOrder(nodes),st=Math.min(26,900/Math.max(1,order.length));
+  await Promise.all(order.map((i,k)=>scrambleNode(nodes[i],finals[i],140+k*st,Math.max(180,Math.min(650,finals[i].length*14)))));
 }
-/* Titres : une pièce par lettre. Reste du texte : une pièce par mot. */
-function splitPieces(root){
-  const pieces=[];
-  textNodes(root).forEach(n=>{
-    const head=!!n.parentElement.closest(HEAD);
-    const f=document.createDocumentFragment();
-    for(const c of head?[...n.nodeValue]:n.nodeValue.split(/(\s+)/)){
-      if(!c)continue;
-      if(/^\s+$/.test(c)){f.appendChild(document.createTextNode(c));continue}
-      const el=document.createElement('span');el.className='ch';el.textContent=c;f.appendChild(el);
-      pieces.push({el,head});
-    }
-    n.replaceWith(f);
-  });
-  return pieces;
+/* Sortie = assemblage rembobiné : le texte s'efface en se brouillant, de bas en
+   haut et de droite à gauche, puis les cadres se replient en ligne puis en point. */
+function textOrder(nodes){
+  const pos=nodes.map((n,i)=>{const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return{i,y:Math.round(b.top/6),x:b.left}});
+  return pos.sort((a,b)=>(a.y-b.y)||(a.x-b.x)).map(p=>p.i);
 }
 async function disassemble(root){
   burst();
-  root.classList.add('dis');                 // coupe les halos de texte pendant la sortie
-  const pieces=splitPieces(root);
-  const heads=pieces.filter(p=>p.head),rest=pieces.filter(p=>!p.head);
-  for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]}
-  const fly=heads.concat(rest).slice(0,FX.maxFly),flying=new Set(fly);
-  // Les glyphes parasites sont posés AVANT la mesure : une seule mise en page.
-  for(const p of fly)if(p.head&&Math.random()<.4){p.el.textContent=rg();if(Math.random()<.3)p.el.style.color='#ff2a6d'}
-  const cx=innerWidth/2,cy=innerHeight/2,rects=fly.map(p=>p.el.getBoundingClientRect());
-  let maxT=0;
-  fly.forEach((p,i)=>{
-    const b=rects[i];
-    const dx=(b.left-cx)*rnd(.15,.9)+rnd(-90,90),dy=(b.top-cy)*rnd(.1,.5)+rnd(30,280);
-    const delay=(b.top/innerHeight)*240+rnd(0,240),dur=rnd(420,720);
-    maxT=Math.max(maxT,delay+dur);
-    p.el.animate([{transform:'none',opacity:1},{opacity:1,offset:.2},
-      {transform:`translate(${dx|0}px,${dy|0}px) rotate(${rnd(-200,200)|0}deg) scale(${rnd(.2,1.6).toFixed(2)})`,opacity:0}],
-      {duration:dur,delay,easing:'cubic-bezier(.5,0,.9,.5)',fill:'forwards'});
-  });
-  // Le reste disparaît par salves (simple changement de visibilité, aucun objet d'animation).
-  const still=pieces.filter(p=>!flying.has(p));
-  for(let k=0;k<6;k++)setTimeout(()=>{for(let i=k;i<still.length;i+=6)still[i].el.style.visibility='hidden'},60+k*70);
-  root.querySelectorAll('.bd').forEach(b=>{const d=rnd(80,360);maxT=Math.max(maxT,d+480);
-    b.animate(BD_CLOSE,{duration:480,delay:d,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'})});
-  root.querySelectorAll('.pop').forEach(p=>p.animate([{opacity:1},{opacity:.15,offset:.2},{opacity:.8,offset:.3},{opacity:0}],{duration:420,delay:rnd(0,200),fill:'forwards'}));
-  root.querySelectorAll('[data-ns]').forEach(p=>p.animate([{transform:'none',opacity:1},{transform:'skewX(25deg) translateX(-30px)',opacity:.8,offset:.35},{transform:'scale(1.5,.02)',opacity:0}],{duration:520,delay:rnd(0,180),easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
-  await sleep(Math.min(maxT,1100)+40);
+  const nodes=textNodes(root).filter(n=>n.nodeValue.trim()),order=textOrder(nodes).reverse();
+  const st=Math.min(14,380/Math.max(1,order.length));
+  const text=Promise.all(order.map((i,k)=>{const f=nodes[i].nodeValue;
+    return scrambleNode(nodes[i],f,k*st,Math.max(120,Math.min(320,f.length*8)),true)}));
+  const bds=[...root.querySelectorAll('.bd')].reverse();
+  bds.forEach((b,i)=>b.animate(BD_CLOSE,{duration:380,delay:180+i*40,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
+  root.querySelectorAll('.pop').forEach((p,i)=>p.animate([{opacity:1},{opacity:.15,offset:.3},{opacity:.7,offset:.45},{opacity:0}],{duration:360,delay:100+i*40,fill:'forwards'}));
+  root.querySelectorAll('[data-ns]').forEach(p=>p.animate([{transform:'none',opacity:1},{transform:'scale(1,.02)',opacity:1,offset:.6},{transform:'scale(1.4,.02)',opacity:0}],{duration:420,delay:120,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
+  await Promise.all([text,sleep(Math.min(900,180+bds.length*40+380))]);
 }
 function burst(){
   document.body.classList.remove('burst');void document.body.offsetWidth;document.body.classList.add('burst');
