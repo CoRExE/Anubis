@@ -274,5 +274,8 @@
   "ui.shutdown.locks": "releasing disk locks",
   "ui.shutdown.buffers": "flushing memory buffers",
   "ui.shutdown.session": "session {id}",
-  "ui.shutdown.ended": "ENDED"
+  "ui.shutdown.ended": "ENDED",
+  "ui.key.language": "LANGUAGE {lang}",
+  "ui.toast.language": "LANGUAGE: ENGLISH",
+  "ui.toast.language_unsaved": "LANGUAGE CHANGED FOR THIS SESSION ONLY — THE CHOICE COULD NOT BE SAVED"
 }

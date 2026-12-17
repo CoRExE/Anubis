@@ -274,5 +274,8 @@
   "ui.shutdown.locks": "libération des verrous disque",
   "ui.shutdown.buffers": "purge des tampons mémoire",
   "ui.shutdown.session": "session {id}",
-  "ui.shutdown.ended": "TERMINÉE"
+  "ui.shutdown.ended": "TERMINÉE",
+  "ui.key.language": "LANGUE {lang}",
+  "ui.toast.language": "LANGUE : FRANÇAIS",
+  "ui.toast.language_unsaved": "LANGUE CHANGÉE POUR CETTE SESSION SEULEMENT — LE CHOIX N'A PAS PU ÊTRE ENREGISTRÉ"
 }
