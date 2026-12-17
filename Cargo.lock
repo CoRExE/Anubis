@@ -49,6 +49,7 @@ dependencies = [
  "anubis-legit",
  "libc",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]

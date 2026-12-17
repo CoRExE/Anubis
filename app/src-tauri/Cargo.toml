@@ -18,5 +18,8 @@ serde = { version = "1", features = ["derive"] }
 anubis-i18n = { path = "../../crates/anubis-i18n" }
 anubis-legit = { path = "../../crates/anubis-legit", default-features = false }
 
+[dev-dependencies]
+serde_json = "1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
