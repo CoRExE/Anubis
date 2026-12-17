@@ -5,6 +5,12 @@ pub struct DriveInfo {
     pub display_name: String,
     pub path: String,
     pub size_bytes: u64,
+    /// Model / volume name as reported by the OS.
+    pub model: String,
+    /// Removable or external device (USB key, external drive...).
+    pub removable: bool,
+    /// Hosts the running OS or the running executable: destructive actions must refuse it.
+    pub system: bool,
 }
 
 impl std::fmt::Display for DriveInfo {
@@ -14,7 +20,7 @@ impl std::fmt::Display for DriveInfo {
 }
 
 #[cfg(target_os = "windows")]
-pub fn list_physical_drives() -> Vec<DriveInfo> {
+fn list_platform_drives() -> Vec<DriveInfo> {
     use std::process::Command;
     let mut drives = Vec::new();
     
@@ -64,6 +70,9 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
                     display_name,
                     path,
                     size_bytes,
+                    model: if volume_name.is_empty() { device_id.clone() } else { volume_name.clone() },
+                    removable: drive_type == "2",
+                    system: false,
                 });
             }
         }
@@ -77,6 +86,9 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
                     display_name: crate::i18n::drive_display_name_simple(letter as char, &path),
                     path: path.clone(),
                     size_bytes: 0,
+                    model: format!("{}:", letter as char),
+                    removable: false,
+                    system: false,
                 });
             }
         }
@@ -85,7 +97,7 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
 }
 
 #[cfg(target_os = "linux")]
-pub fn list_physical_drives() -> Vec<DriveInfo> {
+fn list_platform_drives() -> Vec<DriveInfo> {
     use std::process::Command;
     let mut drives = Vec::new();
     
@@ -114,6 +126,9 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
                     display_name: crate::i18n::drive_display_name(location, &name, size_gb, &path),
                     path,
                     size_bytes,
+                    model: name,
+                    removable: rm == "1",
+                    system: false,
                 });
             }
         }
@@ -123,7 +138,7 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn list_physical_drives() -> Vec<DriveInfo> {
+fn list_platform_drives() -> Vec<DriveInfo> {
     use std::process::Command;
     let mut drives = Vec::new();
     
@@ -131,7 +146,9 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
     if let Ok(out) = output {
         let stdout = String::from_utf8_lossy(&out.stdout);
         for line in stdout.lines() {
-            if line.starts_with("/dev/disk") {
+            // Synthesized disks are APFS containers living on a physical disk
+            // already listed; disk images are not real devices.
+            if line.starts_with("/dev/disk") && !line.contains("synthesized") && !line.contains("disk image") {
                 let parts: Vec<&str> = line.split_whitespace().collect();
                 if let Some(path) = parts.first() {
                     let info_output = Command::new("diskutil").args(&["info", path]).output();
@@ -167,6 +184,9 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
                             display_name: crate::i18n::drive_display_name(location, &name, size_gb, &rdisk_path),
                             path: rdisk_path,
                             size_bytes,
+                            model: name,
+                            removable: is_external,
+                            system: false,
                         });
                     }
                 }
@@ -178,6 +198,118 @@ pub fn list_physical_drives() -> Vec<DriveInfo> {
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
-pub fn list_physical_drives() -> Vec<DriveInfo> {
+fn list_platform_drives() -> Vec<DriveInfo> {
     vec![]
+}
+
+/// Lists the physical drives, flagging the ones that host the OS or the
+/// running executable (`system: true`).
+pub fn list_physical_drives() -> Vec<DriveInfo> {
+    let protected = protected_disks();
+    let mut drives = list_platform_drives();
+    for d in drives.iter_mut() {
+        d.system = protected.iter().any(|p| p == &d.path);
+    }
+    drives
+}
+
+/// Paths (in the same format as `DriveInfo::path`) of the physical disks that
+/// must never be wiped: the one holding the OS root and the one holding the
+/// running executable.
+pub fn protected_disks() -> Vec<String> {
+    let mut targets: Vec<std::path::PathBuf> = Vec::new();
+    #[cfg(windows)]
+    targets.push(std::path::PathBuf::from(format!(
+        "{}\\",
+        std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
+    )));
+    #[cfg(not(windows))]
+    targets.push(std::path::PathBuf::from("/"));
+    if let Ok(exe) = std::env::current_exe() {
+        targets.push(exe);
+    }
+
+    let mut out: Vec<String> = Vec::new();
+    for t in targets {
+        if let Some(disk) = physical_disk_for(&t) {
+            if !out.contains(&disk) {
+                out.push(disk);
+            }
+        }
+    }
+    out
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn run(cmd: &str, args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new(cmd).args(args).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+#[cfg(target_os = "macos")]
+fn physical_disk_for(path: &std::path::Path) -> Option<String> {
+    // df gives the mounted device, e.g. /dev/disk3s1s1
+    let df = run("df", &["-P", path.to_str()?])?;
+    let dev = df.lines().nth(1)?.split_whitespace().next()?.to_string();
+
+    let field = |info: &str, key: &str| -> Option<String> {
+        info.lines()
+            .find(|l| l.trim_start().starts_with(key))
+            .and_then(|l| l.split(':').nth(1))
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+
+    let info = run("diskutil", &["info", &dev])?;
+    // APFS volumes live in a synthesized container: follow it to its physical store.
+    let whole = match field(&info, "APFS Physical Store:") {
+        Some(store) => field(&run("diskutil", &["info", &store])?, "Part of Whole:")?,
+        None => field(&info, "Part of Whole:")?,
+    };
+    Some(format!("/dev/r{}", whole))
+}
+
+#[cfg(target_os = "linux")]
+fn physical_disk_for(path: &std::path::Path) -> Option<String> {
+    let src = run("findmnt", &["-n", "-o", "SOURCE", "--target", path.to_str()?])?;
+    // btrfs reports "/dev/sda2[/@]": drop the subvolume part
+    let src = src.trim().split('[').next()?.to_string();
+    // Inverse dependency tree: walks up LVM / LUKS layers to the physical disk.
+    let tree = run("lsblk", &["-n", "-s", "-o", "NAME,TYPE", &src])?;
+    let name = tree.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        let name = it.next()?;
+        (it.next()? == "disk").then(|| {
+            name.trim_start_matches(|c: char| !c.is_ascii_alphanumeric()).to_string()
+        })
+    })?;
+    Some(format!("/dev/{}", name))
+}
+
+#[cfg(target_os = "windows")]
+fn physical_disk_for(path: &std::path::Path) -> Option<String> {
+    // DriveInfo paths are logical volumes (\\.\C:) on Windows.
+    // TODO: map volumes to their physical disk (IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS)
+    // so that sibling partitions of the system disk are protected too.
+    let s = path.to_str()?;
+    let letter = s.chars().next().filter(|c| c.is_ascii_alphabetic())?;
+    Some(format!("\\\\.\\{}:", letter.to_ascii_uppercase()))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+fn physical_disk_for(_path: &std::path::Path) -> Option<String> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn root_disk_is_protected() {
+        let protected = protected_disks();
+        assert!(!protected.is_empty(), "the disk hosting / must be detected");
+        assert!(protected.iter().all(|p| p.starts_with("/dev/")));
+    }
 }

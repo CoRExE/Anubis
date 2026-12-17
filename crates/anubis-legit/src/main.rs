@@ -1,8 +1,7 @@
 mod ui;
-mod io;
-mod drives;
-mod checker;
-mod i18n;
+
+use anubis_legit::{checker, i18n, io};
+use indicatif::{ProgressBar, ProgressStyle};
 
 use anyhow::Result;
 use tracing::{info, warn, error, Level};
@@ -51,7 +50,20 @@ fn main() -> Result<()> {
     info!("{}", i18n::detected_capacity(size_gb));
 
     info!("{}", i18n::Msg::StartingSpotCheck.get());
-    let report = checker::run_spot_check(&mut device, config.num_points)?;
+    let pb = ProgressBar::new(config.num_points as u64 * 3);
+    pb.set_style(ProgressStyle::default_bar()
+        .template("[{elapsed_precise}] {bar:40.cyan/blue} {pos:>7}/{len:7} {msg}")
+        .unwrap()
+        .progress_chars("##-"));
+    let report = checker::run_spot_check(&mut device, config.num_points, |ev| match ev {
+        checker::CheckEvent::PhaseStarted(phase) => pb.set_message(match phase {
+            checker::Phase::Inject => i18n::Msg::CheckerPhase1.get(),
+            checker::Phase::Verify => i18n::Msg::CheckerPhase2.get(),
+            checker::Phase::Restore => i18n::Msg::CheckerPhase3.get(),
+        }),
+        _ => pb.inc(1),
+    })?;
+    pb.finish_with_message(i18n::Msg::CheckerFinished.get());
 
     println!("{}", i18n::Msg::ReportTitle.get());
     println!("{}", i18n::report_success(report.successful_points, report.total_points));

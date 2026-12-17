@@ -1,8 +1,7 @@
 use crate::io::{AlignedBuffer, BlockDevice};
+use crate::i18n::{self, Msg};
 use anyhow::Result;
 use fastrand::Rng;
-use indicatif::{ProgressBar, ProgressStyle};
-use crate::i18n::{self, Msg};
 
 pub struct Report {
     pub total_points: u32,
@@ -12,12 +11,40 @@ pub struct Report {
     pub true_capacity: u64, // Estimated true capacity in bytes
 }
 
-pub fn run_spot_check(device: &mut BlockDevice, num_points: u32) -> Result<Report> {
+/// The three phases of a spot check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Inject,
+    Verify,
+    Restore,
+}
+
+/// Progress events emitted while a spot check runs, so any front-end
+/// (CLI progress bar, GUI sector map...) can render it without the checker
+/// knowing how it is displayed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckEvent {
+    PhaseStarted(Phase),
+    /// A marker was written at this point (or the point failed with an I/O error).
+    Injected { index: u32, io_error: bool },
+    /// The marker was read back: `ok` is false when the device overwrote it.
+    Verified { index: u32, ok: bool, io_error: bool },
+    Restored { index: u32, failed: bool },
+}
+
+pub fn run_spot_check(
+    device: &mut BlockDevice,
+    num_points: u32,
+    mut on_event: impl FnMut(CheckEvent),
+) -> Result<Report> {
     let capacity = device.size()?;
     let sector_size = device.sector_size as u64;
 
     if capacity == 0 {
         anyhow::bail!("{}", Msg::CheckerZeroCapacity.get());
+    }
+    if num_points == 0 {
+        anyhow::bail!("{}", Msg::UiNumPointsMinError.get());
     }
 
     let mut report = Report {
@@ -29,13 +56,19 @@ pub fn run_spot_check(device: &mut BlockDevice, num_points: u32) -> Result<Repor
     };
 
     let step = capacity / (num_points as u64);
-    let mut rng = Rng::with_seed(1337);
+    // A fresh random seed for every run: a fixed pattern could in theory be
+    // recognised by a counterfeit controller.
+    let mut rng = Rng::new();
 
     struct TestPoint {
+        index: u32,
         offset: u64,
         original_buf: AlignedBuffer,
         random_buf: AlignedBuffer,
         io_error: bool,
+        /// The marker really reached the device: it must be restored, whatever
+        /// happens during verification.
+        written: bool,
     }
 
     let mut points = Vec::with_capacity(num_points as usize);
@@ -43,14 +76,9 @@ pub fn run_spot_check(device: &mut BlockDevice, num_points: u32) -> Result<Repor
     // A 3-phase process is used: Write all, Verify all, Restore all.
     // This design ensures that spoofed storage devices employing cyclic overwrites
     // will have overwritten the initial sectors before verification reads them.
-    let pb = ProgressBar::new(num_points as u64 * 3);
-    pb.set_style(ProgressStyle::default_bar()
-        .template("[{elapsed_precise}] {bar:40.cyan/blue} {pos:>7}/{len:7} {msg}")
-        .unwrap()
-        .progress_chars("##-"));
-    
+
     // --- PHASE 1: READ AND INJECT ---
-    pb.set_message(Msg::CheckerPhase1.get());
+    on_event(CheckEvent::PhaseStarted(Phase::Inject));
     for i in 0..num_points {
         let mut offset = (i as u64) * step;
         offset -= offset % sector_size;
@@ -62,41 +90,27 @@ pub fn run_spot_check(device: &mut BlockDevice, num_points: u32) -> Result<Repor
         let mut original_buf = AlignedBuffer::new(sector_size as usize, sector_size as usize);
         let mut random_buf = AlignedBuffer::new(sector_size as usize, sector_size as usize);
 
-        let random_slice = random_buf.as_mut_slice();
-        for chunk in random_slice.chunks_exact_mut(8) {
-            let val = rng.u64(..);
-            chunk.copy_from_slice(&val.to_ne_bytes());
+        for chunk in random_buf.as_mut_slice().chunks_exact_mut(8) {
+            chunk.copy_from_slice(&rng.u64(..).to_ne_bytes());
         }
 
-        let mut io_error = false;
-        
-        // Read original sector content
-        if device.read_sector(offset, &mut original_buf).is_err() {
-            io_error = true;
+        // Read original sector content, then write the generated random pattern
+        let read_ok = device.read_sector(offset, &mut original_buf).is_ok();
+        let written = read_ok && device.write_sector(offset, &random_buf).is_ok();
+        let io_error = !written;
+        if io_error {
             report.error_points += 1;
-        } else {
-            // Write generated random pattern
-            if device.write_sector(offset, &random_buf).is_err() {
-                io_error = true;
-                report.error_points += 1;
-            }
         }
 
-        points.push(TestPoint {
-            offset,
-            original_buf,
-            random_buf,
-            io_error,
-        });
-
-        pb.inc(1);
+        on_event(CheckEvent::Injected { index: i, io_error });
+        points.push(TestPoint { index: i, offset, original_buf, random_buf, io_error, written });
     }
 
     // --- PHASE 2: VERIFY CAPACITY ---
-    pb.set_message(Msg::CheckerPhase2.get());
+    on_event(CheckEvent::PhaseStarted(Phase::Verify));
     for point in points.iter_mut() {
         if point.io_error {
-            pb.inc(1);
+            on_event(CheckEvent::Verified { index: point.index, ok: false, io_error: true });
             continue;
         }
 
@@ -104,32 +118,38 @@ pub fn run_spot_check(device: &mut BlockDevice, num_points: u32) -> Result<Repor
         if device.read_sector(point.offset, &mut readback_buf).is_err() {
             point.io_error = true;
             report.error_points += 1;
-            pb.inc(1);
+            on_event(CheckEvent::Verified { index: point.index, ok: false, io_error: true });
             continue;
         }
 
-        if point.random_buf.as_slice() == readback_buf.as_slice() {
+        let ok = point.random_buf.as_slice() == readback_buf.as_slice();
+        if ok {
             report.successful_points += 1;
         } else {
             report.failed_points += 1;
         }
-        
-        pb.inc(1);
+        on_event(CheckEvent::Verified { index: point.index, ok, io_error: false });
     }
 
     // --- PHASE 3: RESTORE ORIGINAL DATA (CRITICAL) ---
-    pb.set_message(Msg::CheckerPhase3.get());
-    for point in points.iter() {
-        // Always restore if the original sector was successfully read (even if random write failed)
-        if !point.io_error {
-            if device.write_sector(point.offset, &point.original_buf).is_err() {
-                tracing::error!("{}", i18n::checker_restore_failed(point.offset));
-            }
+    //
+    // Restore in REVERSE order. On a counterfeit device two logical offsets A < B
+    // can alias the same physical cell X. Phase 1 wrote A's marker into X, then
+    // "saved" B's original content — which was in fact A's marker. Restoring in
+    // forward order would put A's real data back, then overwrite it with that
+    // marker when restoring B. Restoring B first and A last leaves the real
+    // data in X.
+    on_event(CheckEvent::PhaseStarted(Phase::Restore));
+    for point in points.iter().rev() {
+        // Restore every sector whose marker was written — including those whose
+        // read-back failed in phase 2, otherwise the marker would stay on disk.
+        let mut failed = false;
+        if point.written && device.write_sector(point.offset, &point.original_buf).is_err() {
+            tracing::error!("{}", i18n::checker_restore_failed(point.offset));
+            failed = true;
         }
-        pb.inc(1);
+        on_event(CheckEvent::Restored { index: point.index, failed });
     }
-
-    pb.finish_with_message(Msg::CheckerFinished.get());
 
     // Calculate estimated true capacity:
     // The actual capacity is estimated by multiplying the number of successful verification points

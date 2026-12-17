@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use inquire::{CustomType, Select, Text};
-use crate::drives::{self, DriveInfo};
-use crate::i18n::{self, Msg};
+use anubis_legit::drives::{self, DriveInfo};
+use anubis_legit::i18n::{self, Msg};
 
 /// Application configuration generated from the user interface
 #[derive(Debug, Clone)]
@@ -26,12 +26,19 @@ pub fn run_interactive_menu() -> Result<AppConfig> {
         display_name: Msg::UiManualEntryOption.get().to_string(),
         path: "manuel".to_string(),
         size_bytes: 0,
+        model: String::new(),
+        removable: false,
+        system: false,
     });
 
     let selected_drive = Select::new(Msg::UiSelectDevicePrompt.get(), drives_list)
         .with_help_message(Msg::UiSelectDeviceHelp.get())
         .prompt()
         .context(Msg::UiCancelSelectDevice.get())?;
+
+    if selected_drive.system {
+        anyhow::bail!("{}", Msg::UiSystemDiskRefused.get());
+    }
 
     let mut device_path = selected_drive.path.clone();
     let size_bytes = selected_drive.size_bytes;
