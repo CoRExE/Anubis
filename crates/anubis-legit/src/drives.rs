@@ -322,7 +322,18 @@ fn physical_disk_for(path: &std::path::Path) -> Option<String> {
         &["-n", "-o", "SOURCE", "--target", path.to_str()?],
     )?;
     // btrfs reports "/dev/sda2[/@]": drop the subvolume part
-    let src = src.trim().split('[').next()?.to_string();
+    let mut src = src.trim().split('[').next()?.to_string();
+    // Some systems (cloud images, kernels booted without an initramfs) mount the
+    // root as "/dev/root", which is not a real node: resolve the mounted device
+    // from its major:minor number through sysfs instead.
+    if !std::path::Path::new(&src).exists() {
+        let majmin = run(
+            "findmnt",
+            &["-n", "-o", "MAJ:MIN", "--target", path.to_str()?],
+        )?;
+        let sys = std::fs::canonicalize(format!("/sys/dev/block/{}", majmin.trim())).ok()?;
+        src = format!("/dev/{}", sys.file_name()?.to_str()?);
+    }
     // Inverse dependency tree: walks up LVM / LUKS layers to the physical disk.
     let tree = run("lsblk", &["-n", "-s", "-o", "NAME,TYPE", &src])?;
     let name = tree.lines().find_map(|l| {
