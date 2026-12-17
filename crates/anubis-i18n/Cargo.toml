@@ -1,0 +1,10 @@
+[package]
+name = "anubis-i18n"
+version = "0.1.0"
+edition = "2024"
+description = "String catalog shared by the Anubis core and UI: English first, French as a translation."
+publish = false
+
+[dependencies]
+serde_json = "1"
+sys-locale = "0.3"
