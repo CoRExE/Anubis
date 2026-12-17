@@ -24,7 +24,7 @@ body.web{background:#010203}
 body.web #win{inset:auto;left:50%;top:50%;width:var(--w);height:var(--h);transform:translate(-50%,-50%);border:1px solid var(--line);background:var(--bg);transition:width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1)}
 #bg{position:absolute;inset:0;z-index:0}
 #stage{position:absolute;inset:0;z-index:2}
-.screen{position:absolute;inset:0;padding:28px 16px 14px;display:flex;flex-direction:column;gap:12px;text-shadow:0 0 6px rgba(25,243,255,.25)}
+.screen{position:absolute;inset:0;padding:28px 16px 14px;display:flex;flex-direction:column;gap:12px}
 #drag{position:absolute;top:0;left:0;right:0;height:24px;z-index:70;cursor:default}
 body.burst #stage{animation:burst .2s steps(3)}
 @keyframes burst{0%{transform:none}33%{transform:translate(-3px,1px)}66%{transform:translate(3px,-1px)}100%{transform:none}}
@@ -50,7 +50,7 @@ body.fps #clock{display:none}
 .ph span:last-child{color:var(--dim)}
 
 .title-bar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
-.title-bar .t{font-family:var(--disp);font-size:14px;letter-spacing:.2em;color:#e8fdff;white-space:nowrap}
+.title-bar .t{font-family:var(--disp);font-size:14px;letter-spacing:.2em;color:#e8fdff;white-space:nowrap;text-shadow:0 0 8px rgba(25,243,255,.35)}
 .title-bar .t b{color:var(--cy);font-weight:500}
 .title-bar.red{border-color:rgba(255,42,109,.4)}.title-bar.red .t b{color:var(--mg)}
 .crumb{color:var(--dim);font-size:10px;letter-spacing:.16em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -106,7 +106,7 @@ kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;m
 .dt-row.sel{background:linear-gradient(90deg,rgba(25,243,255,.17),transparent);color:#fff}
 .dt-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cy)}
 .dt-row .id{color:var(--cy)}
-.big{font-family:var(--disp);font-size:14px;letter-spacing:.1em;color:#fff;margin-bottom:3px}
+.big{font-family:var(--disp);font-size:14px;letter-spacing:.1em;color:#fff;margin-bottom:3px;text-shadow:0 0 8px rgba(25,243,255,.35)}
 .sub2{color:var(--dim);font-size:10.5px;letter-spacing:.12em}
 .sep{height:1px;background:var(--line);margin:9px 0}
 .warnbox{margin-top:9px;padding:6px 8px;border:1px solid rgba(255,42,109,.5);color:var(--mg);font-size:10.5px;line-height:1.45;background:rgba(255,42,109,.07)}
@@ -129,7 +129,7 @@ kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;m
 .gridbox canvas{position:absolute;inset:30px 12px 12px 12px;width:calc(100% - 24px);height:calc(100% - 42px)}
 .phase{font-family:var(--disp);font-size:11px;letter-spacing:.16em;color:var(--cy);margin-bottom:9px;min-height:1.2em}
 .result{padding:9px 12px;font-size:11px;line-height:1.5}
-.result .rt{font-family:var(--disp);font-size:15px;letter-spacing:.16em;margin-bottom:3px}
+.result .rt{text-shadow:0 0 8px currentColor;font-family:var(--disp);font-size:15px;letter-spacing:.16em;margin-bottom:3px}
 .result.bad{color:var(--mg)}.result.bad>.bd{border-color:var(--mg);background:rgba(255,42,109,.08)}.result.bad>.bd::before,.result.bad>.bd::after{border-color:var(--mg)}
 .result.good{color:var(--gr)}.result.good>.bd{border-color:var(--gr);background:rgba(61,255,154,.06)}.result.good>.bd::before,.result.good>.bd::after{border-color:var(--gr)}
 .legend{display:flex;gap:5px 12px;font-size:9.5px;color:var(--dim);letter-spacing:.1em;margin-top:10px;flex-wrap:wrap}
@@ -254,16 +254,14 @@ function textNodes(root){
   while(w.nextNode())out.push(w.currentNode);return out;
 }
 const blank=s=>s.replace(/\S/g,' ');
-/* Déchiffrage du texte : une seule boucle d'animation pour tous les nœuds,
-   et le texte n'est réécrit que ~22 fois/s (chaque réécriture = un repeint). */
+/* Déchiffrage du texte : une seule boucle d'animation pour tous les nœuds, à la
+   fréquence de l'écran. Le texte courant n'a pas de halo : le réécrire reste peu coûteux. */
 const scrJobs=new Set();let scrRAF=0;
 function scrTick(now){
   for(const j of scrJobs){
     if(now<j.t0)continue;
     const p=Math.min(1,(now-j.t0)/j.dur);
     if(p>=1){j.node.nodeValue=j.out?blank(j.final):j.final;scrJobs.delete(j);j.res();continue}
-    if(now<j.tUp)continue;
-    j.tUp=now+45;
     // Écriture : le texte se résout de gauche à droite. Effacement : l'inverse exact.
     const rev=Math.floor((j.out?1-p:p)*j.n);let s=j.final.slice(0,rev);
     for(let i=rev;i<j.n;i++){const c=j.final[i];s+=/\s/.test(c)?c:(i<rev+4?rg():' ')}
@@ -273,7 +271,7 @@ function scrTick(now){
 }
 function scrambleNode(node,final,delay,dur,out=false){
   return new Promise(res=>{
-    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,tUp:0,out});
+    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,out});
     if(!scrRAF)scrRAF=requestAnimationFrame(scrTick);
   });
 }
