@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ANUBIS — prototype UI</title>
+<title>Anubis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -18,13 +18,15 @@
 html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;cursor:none;user-select:none;font-size:14px}
 #bg{position:fixed;inset:0;z-index:0}
 #stage{position:fixed;inset:0;z-index:2}
-.screen{position:absolute;inset:0;padding:64px 76px 70px;display:flex;flex-direction:column;gap:22px;text-shadow:0 0 6px rgba(25,243,255,.28)}
+.screen{position:absolute;inset:0;padding:76px 84px 80px;display:flex;flex-direction:column;gap:22px;text-shadow:0 0 6px rgba(25,243,255,.28)}
 
 /* ---------- CRT overlay ---------- */
 #crt{position:fixed;inset:0;z-index:60;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.22) 2px 3px)}
 #crt::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.8) 100%)}
 #crt::after{content:"";position:absolute;left:0;right:0;height:22vh;top:-25vh;background:linear-gradient(to bottom,transparent,rgba(25,243,255,.045),transparent);animation:beam 8s linear infinite}
 @keyframes beam{to{top:110vh}}
+body.gl #crt{display:none}
+#drag{position:fixed;top:0;left:0;right:0;height:30px;z-index:70;cursor:default}
 body.burst #stage{animation:burst .24s steps(3)}
 @keyframes burst{0%{transform:none}33%{transform:translate(-7px,2px) skewX(5deg);filter:drop-shadow(3px 0 #ff2a6d) drop-shadow(-3px 0 #19f3ff)}66%{transform:translate(6px,-2px);filter:hue-rotate(50deg) brightness(1.4)}100%{transform:none;filter:none}}
 body.micro #stage{animation:micro .1s steps(2)}
@@ -34,11 +36,11 @@ body.micro #stage{animation:micro .1s steps(2)}
 #hud{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 1s}
 body.live #hud{opacity:1}
 .cn{position:absolute;width:26px;height:26px;border:2px solid var(--cy);opacity:.7}
-.cn.tl{top:22px;left:22px;border-right:0;border-bottom:0}.cn.tr{top:22px;right:22px;border-left:0;border-bottom:0}
-.cn.bl{bottom:22px;left:22px;border-right:0;border-top:0}.cn.br{bottom:22px;right:22px;border-left:0;border-top:0}
+.cn.tl{top:34px;left:38px;border-right:0;border-bottom:0}.cn.tr{top:34px;right:38px;border-left:0;border-bottom:0}
+.cn.bl{bottom:34px;left:38px;border-right:0;border-top:0}.cn.br{bottom:34px;right:38px;border-left:0;border-top:0}
 .hl{position:absolute;font-size:11px;letter-spacing:.25em;color:var(--dim)}
-.hl.tl{top:28px;left:60px}.hl.tl b{color:var(--cy);font-weight:normal}
-.hl.tr{top:28px;right:60px}.hl.bl{bottom:28px;left:60px}.hl.br{bottom:28px;right:60px;color:var(--cy)}
+.hl.tl{top:40px;left:76px}.hl.tl b{color:var(--cy);font-weight:normal}
+.hl.tr{top:40px;right:76px}.hl.bl{bottom:40px;left:76px}.hl.br{bottom:40px;right:76px;color:var(--cy)}
 .hl.br::before{content:"◉ ";animation:blink 1.2s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 
@@ -200,17 +202,22 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .7s forwards cubic-bezi
   <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
   <div class="hl tl">ANUBIS<b>://</b>SYS · SESSION A7F3-09</div>
   <div class="hl tr" id="clock"></div>
-  <div class="hl bl">BUILD 0.1.0-PROTO · RUST CORE · CLAVIER UNIQUEMENT</div>
-  <div class="hl br">4 VOLUMES EN LIGNE</div>
+  <div class="hl bl">BUILD 0.1.0 · RUST CORE · F2 FILTRE · F11 PLEIN ÉCRAN</div>
+  <div class="hl br" id="hudstat">SONDAGE…</div>
 </div>
 <div id="stage"></div>
 <div id="toast"></div>
 <div id="offmsg">[ ⏎ ] REDÉMARRER ANUBIS</div>
 <div id="crt"></div>
+<div id="drag" data-tauri-drag-region></div>
+<script src="crt.js"></script>
 
 <script>
 /* =====================================================================
-   ANUBIS — prototype visuel. Aucune fonctionnalité réelle : données factices.
+   ANUBIS — interface. Dans Tauri, la liste des disques et le verrou du disque
+   système viennent de Rust (anubis-legit) ; les actions (exploration,
+   vérification, effacement) restent simulées tant que les moteurs ne sont
+   pas branchés. Hors Tauri (navigateur), tout est en mode démo.
    ===================================================================== */
 const $=(s,r=document)=>r.querySelector(s);
 const h=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
@@ -220,8 +227,8 @@ const GLYPHS='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=<>/\\|[]{}';
 const rg=()=>GLYPHS[Math.random()*GLYPHS.length|0];
 const stage=$('#stage');
 
-/* ---------------- Fake data ---------------- */
-const DISKS=[
+/* ---------------- Données démo ---------------- */
+const DEMO_DISKS=[
  {id:'disk0',name:'APPLE SSD AP1024Z',size:'1.00 TB',gb:1000,fs:'APFS',bus:'NVMe · INTERNE',used:.62,free:'380 GB',freeGb:380,sys:true,legit:'sys',host:['ok','natif · lecture / écriture'],anubis:'pilote apfs (lecture)',rate:2.6},
  {id:'disk2',name:'SAMSUNG PORTABLE T7',size:'500 GB',gb:500,fs:'NTFS',bus:'USB-C 3.2',used:.41,free:'295 GB',freeGb:295,legit:'unk',host:['warn','partiel · lecture seule'],anubis:'pilote ntfs (lecture / écriture)',rate:1.02},
  {id:'disk3',name:'SANDISK ULTRA FIT',size:'64 GB',gb:64,fs:'exFAT',bus:'USB 3.0',used:.18,free:'52.4 GB',freeGb:52.4,legit:'unk',host:['ok','natif · lecture / écriture'],anubis:'pilote exfat (lecture / écriture)',rate:.13},
@@ -241,6 +248,31 @@ const TREE={
 };
 const SYSROOT=[{n:'Applications',d:1,t:'2026-12-10'},{n:'Library',d:1,t:'2026-12-16'},{n:'System',d:1,t:'2026-11-20'},{n:'Users',d:1,t:'2026-12-17'},{n:'opt',d:1,t:'2026-10-02'},{n:'.anubis',d:1,t:'2026-12-17'}];
 const state={menuSel:0,diskSel:1,cleanSel:1};
+
+/* ---------------- Système hôte (pont Tauri) ---------------- */
+const TAURI=window.__TAURI__;
+let DISKS=DEMO_DISKS,REAL_DISKS=null,HOST=null,mode='demo';
+const fmtBytes=b=>{const u=['B','KB','MB','GB','TB','PB'];let i=0;while(b>=1000&&i<u.length-1){b/=1000;i++}return (i?b.toFixed(b<10?2:b<100?1:0):b)+' '+u[i]};
+const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
+function adaptDrive(d){
+  return {id:d.id,path:d.path,name:(d.model||d.id).toUpperCase(),size:fmtBytes(d.sizeBytes),gb:d.sizeBytes/1e9,
+    fs:'—',bus:d.removable?'EXTERNE':'INTERNE',used:null,free:'—',freeGb:null,sys:d.system,legit:d.system?'sys':'unk',
+    host:['warn','analyse à venir'],anubis:'anubis-fs · en développement',rate:d.removable?.1:1.5,real:true};
+}
+const probe=TAURI
+  ?Promise.all([TAURI.core.invoke('list_drives'),TAURI.core.invoke('host_info')])
+     .then(([d,hst])=>{HOST=hst;REAL_DISKS=d.map(adaptDrive);if(REAL_DISKS.length)mode='real'})
+     .catch(err=>console.error('[anubis] sondage impossible',err))
+  :Promise.resolve();
+function setMode(m){
+  mode=(m==='real'&&REAL_DISKS&&REAL_DISKS.length)?'real':'demo';
+  DISKS=mode==='real'?REAL_DISKS:DEMO_DISKS;
+  state.diskSel=Math.min(state.diskSel,DISKS.length-1);
+  $('#hudstat').textContent=`${DISKS.length} VOLUME${DISKS.length>1?'S':''} EN LIGNE · ${mode==='real'?'SYSTÈME RÉEL':'MODE DÉMO'}`;
+}
+const sysIds=()=>DISKS.filter(d=>d.sys).map(d=>d.id).join(', ')||'aucun';
+const realOnly=msg=>{toast(msg);return true};
+probe.then(()=>setMode(mode)); // même si le démarrage est passé avec ⏎
 
 /* ---------------- Text helpers ---------------- */
 function textNodes(root){
@@ -336,9 +368,16 @@ async function go(make,arg){
   busy=false;s.ready&&s.ready();
   if(queued){const q=queued;queued=null;s.key&&s.key(q)}
 }
+document.addEventListener('contextmenu',e=>e.preventDefault());
+async function toggleFullscreen(){
+  if(TAURI){const w=TAURI.window.getCurrentWindow();await w.setFullscreen(!(await w.isFullscreen()))}
+  else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();
+}
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   e.preventDefault();
+  if(e.key==='F2'){if(window.AnubisCRT){const p=AnubisCRT.cycle();toast(p?`FILTRE CATHODIQUE · ${p} %`:'FILTRE CATHODIQUE · COUPÉ')}return}
+  if(e.key==='F11'){toggleFullscreen();return}
   if(document.body.classList.contains('off')){if(e.key==='Enter')location.reload();return}
   // Pendant une transition, seules les flèches sont mémorisées (jamais ⏎ : pas de validation à l'aveugle).
   if(busy){if(e.key.startsWith('Arrow'))queued=e;return}
@@ -403,7 +442,10 @@ function Boot(){
     const log=$('#blog',el),pct=$('#bpct',el),fill=$('#bfill',el);
     for(let i=0;i<BOOT_LINES.length;i++){
       if(!s.alive)return;
-      const [t,st,c]=BOOT_LINES[i];
+      let [t,st,c]=BOOT_LINES[i];
+      if(t.startsWith('[sec')){await probe;setMode(mode);t=`[sec ] verrou disque système → ${sysIds()}`}
+      if(t.startsWith('[priv')&&HOST&&!HOST.privileged){st='NON ROOT';c='c-warn'}
+      if(t.startsWith('[scan')){st=`${DISKS.length} VOLUME${DISKS.length>1?'S':''}`}
       const line=h(`<div>${t} <span class="c-dim">${'.'.repeat(Math.max(3,48-t.length))}</span><span class="st ${c}">${st}</span></div>`);
       log.appendChild(line);scrambleAll(line,0,0,160);
       const p=Math.round((i+1)/BOOT_LINES.length*100);
@@ -444,19 +486,21 @@ function Menu(){
       <div class="panel">
         <div class="ph"><span>TÉLÉMÉTRIE</span><span>LIVE</span></div>
         <div class="kv">
-          <span>HÔTE</span><b>macOS 27.2 · arm64</b>
-          <span>PRIVILÈGES</span><b class="c-ok">ROOT</b>
-          <span>VOLUMES</span><b>4 détectés</b>
-          <span>SYSTÈME</span><b class="c-bad">disk0 · verrouillé</b>
+          <span>HÔTE</span><b>${HOST?`${OSNAME[HOST.os]||HOST.os} ${HOST.osVersion} · ${HOST.arch}`:'macOS 27.2 · arm64'}</b>
+          <span>PRIVILÈGES</span>${!HOST||HOST.privileged?'<b class="c-ok">ROOT</b>':'<b class="c-warn">UTILISATEUR</b>'}
+          <span>VOLUMES</span><b>${DISKS.length} détecté${DISKS.length>1?'s':''}</b>
+          <span>SYSTÈME</span><b class="c-bad">${sysIds()} · verrouillé</b>
           <span>PILOTES FS</span><b>6 chargés</b>
           <span>NON VÉRIFIÉS</span><b class="c-warn">${DISKS.filter(d=>d.legit==='unk').length}</b>
         </div>
         <div class="sep"></div>
         <div class="ph"><span>DERNIER ÉVÉNEMENT</span><span></span></div>
-        <div style="font-size:12px;line-height:1.6;color:#9fc8d1">disk4 branché sur USB 2.0 — capacité annoncée 2.00 TB, vérification recommandée.</div>
+        <div style="font-size:12px;line-height:1.6;color:#9fc8d1">${mode==='real'
+          ?'Système réel : disques sondés par anubis-legit. Exploration et effacement réels pas encore branchés.'
+          :'disk4 branché sur USB 2.0 — capacité annoncée 2.00 TB, vérification recommandée.'}</div>
       </div>
     </div>
-    ${keys([['↑↓','NAVIGUER'],['⏎','SÉLECTIONNER'],['1-3','ACCÈS DIRECT']])}
+    ${keys([['↑↓','NAVIGUER'],['⏎','SÉLECTIONNER'],['1-3','ACCÈS DIRECT'],...(REAL_DISKS&&REAL_DISKS.length?[['D',mode==='real'?'MODE DÉMO':'SYSTÈME RÉEL']]:[])])}
   </div>`);
   const rows=[...el.querySelectorAll('.mi')];let sel=state.menuSel,locked=false;
   const paint=()=>rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));paint();
@@ -467,6 +511,7 @@ function Menu(){
     if(e.key==='ArrowUp')move(sel-1);else if(e.key==='ArrowDown')move(sel+1);
     else if(e.key==='Enter'||e.key===' ')pick();
     else if(/^[1-3]$/.test(e.key)){move(+e.key-1);pick()}
+    else if(e.key.toLowerCase()==='d'&&REAL_DISKS&&REAL_DISKS.length){setMode(mode==='real'?'demo':'real');toast(mode==='real'?'SYSTÈME RÉEL — DISQUES DE CETTE MACHINE':'MODE DÉMO — DONNÉES SIMULÉES');go(Menu)}
   }};
 }
 
@@ -475,7 +520,7 @@ function diskTable(){
   return `<div class="dt-row dt-head"><span>VOLUME</span><span>MODÈLE</span><span>CAPACITÉ</span><span>FS</span><span>BUS</span><span>INTÉGRITÉ</span></div>`+
    DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}</span><span>${d.size}</span><span>${d.fs}</span><span class="c-dim">${d.bus}</span><span><span class="badge ${LEGIT[d.legit][1]}">${LEGIT[d.legit][0]}</span></span></div>`).join('');
 }
-function usage(d){return `<div class="ph"><span>OCCUPATION</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>LIBRE</span><b>${d.free}</b></div>`}
+function usage(d){if(d.used==null)return `<div class="ph"><span>OCCUPATION</span><span>—</span></div><div class="c-dim" style="font-size:12px;letter-spacing:.12em">ANALYSE DU SYSTÈME DE FICHIERS REQUISE</div>`;return `<div class="ph"><span>OCCUPATION</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>LIBRE</span><b>${d.free}</b></div>`}
 function detailExplore(d){
   return `<div class="ph"><span>DÉTAIL DU VOLUME</span><span>${d.id}</span></div>
    <div class="big">${d.name}</div><div class="c-dim" style="font-size:12px;letter-spacing:.15em">${d.size} · ${d.fs} · ${d.bus}</div>
@@ -506,8 +551,9 @@ function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
 function Explorer(){
   return tableScreen({title:'<b>EXPLORER</b> // SÉLECTION DU VOLUME',crumb:'ANUBIS ▸ EXPLORER',detail:detailExplore,
     keyList:[['↑↓','VOLUME'],['⏎','OUVRIR'],['V','VÉRIFIER L\'AUTHENTICITÉ'],['ESC','RETOUR']],
-    onEnter:d=>go(Browser,d),back:Menu,
-    onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast('⛔ VÉRIFICATION INTERDITE SUR LE DISQUE SYSTÈME',1);shake($('#det'))}else go(Legit,d)}}});
+    onEnter:d=>d.real?realOnly('EXPLORATION RÉELLE — PILOTES ANUBIS-FS EN DÉVELOPPEMENT · [D] AU MENU POUR LA DÉMO'):go(Browser,d),back:Menu,
+    onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast('⛔ VÉRIFICATION INTERDITE SUR LE DISQUE SYSTÈME',1);shake($('#det'))}
+      else if(d.real)realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');else go(Legit,d)}}});
 }
 
 /* =================================================================== BROWSER */
@@ -693,6 +739,7 @@ function CleanConfirm({d,mode}){
   </div>`);
   return {el,key(e){
     if(e.key==='Escape')return go(CleanMode,d);
+    if(e.key==='Enter'&&d.real){shake($('.confirm',el));toast('EFFACEMENT RÉEL DÉSACTIVÉ DANS CETTE VERSION',1);return}
     if(!full){if(e.key==='Enter')go(Wipe,{d,mode});return}
     const box=$('.confirm',el);
     if(e.key==='Backspace')typed=typed.slice(0,-1);
@@ -701,7 +748,7 @@ function CleanConfirm({d,mode}){
     $('#typed',el).textContent=typed;
   }};
 }
-function eta(sec){sec=Math.round(sec);const hh=sec/3600|0,mm=(sec%3600)/60|0,ss=sec%60;return hh?`${hh} h ${String(mm).padStart(2,'0')} min`:mm?`${mm} min ${String(ss).padStart(2,'0')} s`:`${ss} s`}
+function eta(sec){if(!sec||!isFinite(sec))return '—';sec=Math.round(sec);const hh=sec/3600|0,mm=(sec%3600)/60|0,ss=sec%60;return hh?`${hh} h ${String(mm).padStart(2,'0')} min`:mm?`${mm} min ${String(ss).padStart(2,'0')} s`:`${ss} s`}
 function Wipe({d,mode}){
   const full=mode==='full',COLS=96,ROWS=28,N=COLS*ROWS;
   const target=full?(d.legit==='fake'?31.9:d.gb):d.freeGb;
@@ -777,7 +824,9 @@ function Shutdown(){
   s.ready=async()=>{
     for(const [t,st] of [['démontage des volumes','OK'],['libération des verrous disque','OK'],['purge des tampons mémoire','OK'],['session A7F3-09','TERMINÉE']]){
       const l=h(`<div>${t} <span class="c-dim">${'.'.repeat(40-t.length)}</span><span class="st c-ok">${st}</span></div>`);$('#sd',el).appendChild(l);scrambleAll(l,0,0,160);await sleep(260)}
-    await sleep(300);document.body.classList.add('off');await sleep(800);$('#offmsg').style.display='flex';
+    await sleep(300);document.body.classList.add('off');await sleep(800);
+    if(TAURI)return TAURI.window.getCurrentWindow().close();
+    $('#offmsg').style.display='flex';
   };
   return s;
 }
