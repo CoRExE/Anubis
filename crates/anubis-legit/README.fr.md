@@ -1,5 +1,7 @@
 # DiskLegit 🕵️‍♂️🔍
 
+*[English](README.md) · Français*
+
 **DiskLegit** est un outil en ligne de commande (CLI) écrit en Rust qui permet de détecter les clés USB et disques durs falsifiés (Spoofing de capacité).
 Contrairement aux outils classiques qui écrivent sur l'intégralité du disque (processus destructif et extrêmement long), DiskLegit utilise un algorithme intelligent de **Spot-Checking non destructif**.
 
@@ -45,6 +47,10 @@ rustup target add x86_64-pc-windows-gnu
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 Ensuite, lancez `disklegit.exe` dans un terminal ouvert en tant qu'**Administrateur**.
+
+## Langue
+
+Les messages sont en anglais par défaut, en français si le système l'est. `ANUBIS_LANG=fr` ou `ANUBIS_LANG=en` force la langue.
 
 ## ⚠️ Avertissement de sécurité
 
