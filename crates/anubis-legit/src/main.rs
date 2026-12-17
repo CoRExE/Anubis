@@ -4,7 +4,7 @@ use anubis_legit::{checker, i18n, io};
 use indicatif::{ProgressBar, ProgressStyle};
 
 use anyhow::Result;
-use tracing::{info, warn, error, Level};
+use tracing::{Level, error, info, warn};
 use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<()> {
@@ -51,10 +51,12 @@ fn main() -> Result<()> {
 
     info!("{}", i18n::Msg::StartingSpotCheck.get());
     let pb = ProgressBar::new(config.num_points as u64 * 3);
-    pb.set_style(ProgressStyle::default_bar()
-        .template("[{elapsed_precise}] {bar:40.cyan/blue} {pos:>7}/{len:7} {msg}")
-        .unwrap()
-        .progress_chars("##-"));
+    pb.set_style(
+        ProgressStyle::default_bar()
+            .template("[{elapsed_precise}] {bar:40.cyan/blue} {pos:>7}/{len:7} {msg}")
+            .unwrap()
+            .progress_chars("##-"),
+    );
     let report = checker::run_spot_check(&mut device, config.num_points, |ev| match ev {
         checker::CheckEvent::PhaseStarted(phase) => pb.set_message(match phase {
             checker::Phase::Inject => i18n::Msg::CheckerPhase1.get(),
@@ -66,7 +68,10 @@ fn main() -> Result<()> {
     pb.finish_with_message(i18n::Msg::CheckerFinished.get());
 
     println!("{}", i18n::Msg::ReportTitle.get());
-    println!("{}", i18n::report_success(report.successful_points, report.total_points));
+    println!(
+        "{}",
+        i18n::report_success(report.successful_points, report.total_points)
+    );
     println!("{}", i18n::report_failed(report.failed_points));
     println!("{}", i18n::report_error(report.error_points));
 

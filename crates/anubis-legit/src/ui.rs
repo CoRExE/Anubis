@@ -1,7 +1,7 @@
-use anyhow::{Context, Result};
-use inquire::{CustomType, Select, Text};
 use anubis_legit::drives::{self, DriveInfo};
 use anubis_legit::i18n::{self, Msg};
+use anyhow::{Context, Result};
+use inquire::{CustomType, Select, Text};
 
 /// Application configuration generated from the user interface
 #[derive(Debug, Clone)]
@@ -54,7 +54,11 @@ pub fn run_interactive_menu() -> Result<AppConfig> {
     // with a minimum default of 576 points.
     let size_gb = (size_bytes as f64) / 1_000_000_000.0;
     let computed_points = (size_gb * 4.0) as u32;
-    let recommended_points = if computed_points < 576 { 576 } else { computed_points };
+    let recommended_points = if computed_points < 576 {
+        576
+    } else {
+        computed_points
+    };
 
     let num_points = CustomType::<u32>::new(Msg::UiNumPointsPrompt.get())
         .with_default(recommended_points)

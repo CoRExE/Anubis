@@ -1,6 +1,6 @@
-use std::fs::{File, OpenOptions};
-use std::io::{Read, Write, Seek, SeekFrom};
 use anyhow::{Context, Result};
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
 
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::OpenOptionsExt;
@@ -27,7 +27,8 @@ impl DeviceImpl {
 
         let file = match options.open(path) {
             Ok(f) => f,
-            Err(e) if e.raw_os_error() == Some(16) => { // EBUSY = 16 (Resource busy)
+            Err(e) if e.raw_os_error() == Some(16) => {
+                // EBUSY = 16 (Resource busy)
                 #[cfg(target_os = "macos")]
                 {
                     tracing::warn!("{}", crate::i18n::Msg::MacosUnmountWarn.get());
@@ -40,9 +41,12 @@ impl DeviceImpl {
 
                     if status.success() {
                         tracing::info!("{}", crate::i18n::Msg::MacosUnmountSuccess.get());
-                        options.open(path).with_context(|| crate::i18n::macos_unmount_error_open(path))?
+                        options
+                            .open(path)
+                            .with_context(|| crate::i18n::macos_unmount_error_open(path))?
                     } else {
-                        return Err(e).context(crate::i18n::macos_unmount_error_dismount(&base_path));
+                        return Err(e)
+                            .context(crate::i18n::macos_unmount_error_dismount(&base_path));
                     }
                 }
                 #[cfg(not(target_os = "macos"))]
@@ -59,12 +63,13 @@ impl DeviceImpl {
             // On macOS, F_NOCACHE is used to disable OS caching
             let res = unsafe { libc::fcntl(fd, libc::F_NOCACHE, 1) };
             if res == -1 {
-                return Err(std::io::Error::last_os_error()).context(crate::i18n::Msg::MacosFNoCacheError.get());
+                return Err(std::io::Error::last_os_error())
+                    .context(crate::i18n::Msg::MacosFNoCacheError.get());
             }
         }
 
         let device = Self { file };
-        
+
         let sector_size = 4096; // Default to 4K sector size for modern Direct I/O compatibility
 
         Ok(BlockDevice {

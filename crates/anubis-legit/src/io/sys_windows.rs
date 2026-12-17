@@ -1,7 +1,7 @@
-use std::fs::{File, OpenOptions};
-use std::io::{Read, Write, Seek, SeekFrom};
-use std::os::windows::fs::OpenOptionsExt;
 use anyhow::{Context, Result};
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_NO_BUFFERING, FILE_FLAG_WRITE_THROUGH};
 
 use super::{AlignedBuffer, BlockDevice};
@@ -19,7 +19,8 @@ impl DeviceImpl {
         // FILE_FLAG_WRITE_THROUGH forces direct disk writes
         options.custom_flags(FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH);
 
-        let file = options.open(path)
+        let file = options
+            .open(path)
             .with_context(|| crate::i18n::windows_open_error_admin(path))?;
 
         use std::os::windows::io::AsRawHandle;
@@ -55,7 +56,7 @@ impl DeviceImpl {
         }
 
         let device = Self { file };
-        
+
         // On Windows, FILE_FLAG_NO_BUFFERING requires sector-aligned access.
         let sector_size = 4096;
 
