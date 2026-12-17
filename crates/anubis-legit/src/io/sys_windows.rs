@@ -1,3 +1,4 @@
+use anubis_i18n::t;
 use anyhow::{Context, Result};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -21,7 +22,7 @@ impl DeviceImpl {
 
         let file = options
             .open(path)
-            .with_context(|| crate::i18n::windows_open_error_admin(path))?;
+            .with_context(|| t!("legit.io.windows_open_failed", path = path))?;
 
         use std::os::windows::io::AsRawHandle;
         let handle = file.as_raw_handle() as isize;
@@ -109,7 +110,7 @@ impl DeviceImpl {
                 Ok(length as u64)
             } else {
                 let err = std::io::Error::last_os_error();
-                anyhow::bail!("{}", crate::i18n::windows_ioctl_length_error(&err));
+                anyhow::bail!("{}", t!("legit.io.windows_size_failed", error = err));
             }
         }
     }

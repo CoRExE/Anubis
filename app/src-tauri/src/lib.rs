@@ -71,7 +71,7 @@ fn host_info() -> HostInfo {
 }
 
 pub fn run() {
-    anubis_legit::i18n::init();
+    anubis_i18n::init_from_system();
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![list_drives, host_info])
         .run(tauri::generate_context!())

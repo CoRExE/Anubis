@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
+anubis-i18n = { path = "../../crates/anubis-i18n" }
 anubis-legit = { path = "../../crates/anubis-legit", default-features = false }
 
 [target.'cfg(unix)'.dependencies]

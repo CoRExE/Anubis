@@ -18,12 +18,12 @@ default = ["cli"]
 cli = ["dep:indicatif", "dep:inquire", "dep:tracing-subscriber"]
 
 [dependencies]
+anubis-i18n = { path = "../anubis-i18n" }
 anyhow = "1.0.102"
 fastrand = "2.4.1"
 libc = "0.2.186"
 thiserror = "2.0.18"
 tracing = "0.1.44"
-sys-locale = "0.3.2"
 indicatif = { version = "0.18.4", optional = true }
 inquire = { version = "0.9.4", optional = true }
 tracing-subscriber = { version = "0.3.23", optional = true }

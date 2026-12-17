@@ -45,6 +45,7 @@ dependencies = [
 name = "anubis"
 version = "0.1.0"
 dependencies = [
+ "anubis-i18n",
  "anubis-legit",
  "libc",
  "serde",
@@ -64,12 +65,12 @@ dependencies = [
 name = "anubis-legit"
 version = "0.2.0"
 dependencies = [
+ "anubis-i18n",
  "anyhow",
  "fastrand",
  "indicatif",
  "inquire",
  "libc",
- "sys-locale",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
