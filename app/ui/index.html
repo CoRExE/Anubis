@@ -18,14 +18,8 @@
 html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;cursor:none;user-select:none;font-size:14px}
 #bg{position:fixed;inset:0;z-index:0}
 #stage{position:fixed;inset:0;z-index:2}
-.screen{position:absolute;inset:0;padding:76px 84px 80px;display:flex;flex-direction:column;gap:22px;text-shadow:0 0 6px rgba(25,243,255,.28)}
+.screen{position:absolute;inset:0;padding:64px 76px 70px;display:flex;flex-direction:column;gap:22px;text-shadow:0 0 6px rgba(25,243,255,.28)}
 
-/* ---------- CRT overlay ---------- */
-#crt{position:fixed;inset:0;z-index:60;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.22) 2px 3px)}
-#crt::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.8) 100%)}
-#crt::after{content:"";position:absolute;left:0;right:0;height:22vh;top:-25vh;background:linear-gradient(to bottom,transparent,rgba(25,243,255,.045),transparent);animation:beam 8s linear infinite}
-@keyframes beam{to{top:110vh}}
-body.gl #crt{display:none}
 #drag{position:fixed;top:0;left:0;right:0;height:30px;z-index:70;cursor:default}
 body.burst #stage{animation:burst .24s steps(3)}
 @keyframes burst{0%{transform:none}33%{transform:translate(-7px,2px) skewX(5deg)}66%{transform:translate(6px,-2px)}100%{transform:none}}
@@ -37,11 +31,11 @@ body.micro #stage{animation:micro .1s steps(2)}
 #hud{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 1s}
 body.live #hud{opacity:1}
 .cn{position:absolute;width:26px;height:26px;border:2px solid var(--cy);opacity:.7}
-.cn.tl{top:34px;left:38px;border-right:0;border-bottom:0}.cn.tr{top:34px;right:38px;border-left:0;border-bottom:0}
-.cn.bl{bottom:34px;left:38px;border-right:0;border-top:0}.cn.br{bottom:34px;right:38px;border-left:0;border-top:0}
+.cn.tl{top:22px;left:22px;border-right:0;border-bottom:0}.cn.tr{top:22px;right:22px;border-left:0;border-bottom:0}
+.cn.bl{bottom:22px;left:22px;border-right:0;border-top:0}.cn.br{bottom:22px;right:22px;border-left:0;border-top:0}
 .hl{position:absolute;font-size:11px;letter-spacing:.25em;color:var(--dim)}
-.hl.tl{top:40px;left:76px}.hl.tl b{color:var(--cy);font-weight:normal}
-.hl.tr{top:40px;right:76px}.hl.bl{bottom:40px;left:76px}.hl.br{bottom:40px;right:76px;color:var(--cy)}
+.hl.tl{top:28px;left:60px}.hl.tl b{color:var(--cy);font-weight:normal}
+.hl.tr{top:28px;right:60px}.hl.bl{bottom:28px;left:60px}.hl.br{bottom:28px;right:60px;color:var(--cy)}
 .hl.br::before{content:"◉ ";animation:blink 1.2s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 
@@ -203,15 +197,13 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .7s forwards cubic-bezi
   <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
   <div class="hl tl">ANUBIS<b>://</b>SYS · SESSION A7F3-09</div>
   <div class="hl tr" id="clock"></div>
-  <div class="hl bl">BUILD 0.1.0 · RUST CORE · F2 FILTRE · F11 PLEIN ÉCRAN</div>
+  <div class="hl bl">BUILD 0.1.0 · RUST CORE · F11 PLEIN ÉCRAN</div>
   <div class="hl br" id="hudstat">SONDAGE…</div>
 </div>
 <div id="stage"></div>
 <div id="toast"></div>
 <div id="offmsg">[ ⏎ ] REDÉMARRER ANUBIS</div>
-<div id="crt"></div>
 <div id="drag" data-tauri-drag-region></div>
-<script src="crt.js"></script>
 
 <script>
 /* =====================================================================
@@ -382,7 +374,6 @@ async function disassemble(root){
   await sleep(Math.min(maxT,1100)+40);
 }
 function burst(){
-  window.AnubisCRT&&AnubisCRT.glitch();     // la déchirure est dessinée par le shader
   document.body.classList.remove('burst');void document.body.offsetWidth;document.body.classList.add('burst');
   setTimeout(()=>document.body.classList.remove('burst'),260);
 }
@@ -407,7 +398,6 @@ async function toggleFullscreen(){
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   e.preventDefault();
-  if(e.key==='F2'){if(window.AnubisCRT){const p=AnubisCRT.cycle();toast(p?`FILTRE CATHODIQUE · ${p} %`:'FILTRE CATHODIQUE · COUPÉ')}return}
   if(e.key==='F11'){toggleFullscreen();return}
   if(document.body.classList.contains('off')){if(e.key==='Enter')location.reload();return}
   // Pendant une transition, seules les flèches sont mémorisées (jamais ⏎ : pas de validation à l'aveugle).

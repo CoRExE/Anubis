@@ -8,7 +8,7 @@ Terminal d'intervention disque : explorer des volumes illisibles nativement, vé
 |---|---|
 | `crates/anubis-legit` | Détection des disques contrefaits (ex-DiskLegit) : bibliothèque + CLI `disklegit` |
 | `app/src-tauri` | Application de bureau (Tauri 2, fenêtre sans bordure) |
-| `app/ui` | Interface : `index.html` + `crt.js` (filtre cathodique WebGL) |
+| `app/ui` | Interface (`index.html`) |
 
 ## Lancer
 
@@ -22,7 +22,7 @@ Le dossier `app/ui` s'ouvre aussi dans un navigateur : sans Tauri, l'interface p
 
 ## Clavier
 
-`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo · `F2` intensité du filtre cathodique · `F11` plein écran
+`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo · `F11` plein écran
 
 ## État
 
