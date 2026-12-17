@@ -1,32 +1,42 @@
 /* =====================================================================
    ANUBIS — filtre cathodique (WebGL)
 
-   Deux calques plein écran posés au-dessus de l'interface :
-   - « multiply » : ce qui assombrit — lignes de balayage, grille d'ouverture
-     RVB, vignettage, et le cadre noir du tube (coins bombés) ;
-   - « screen »   : ce qui éclaire — bande de rafraîchissement, grain,
-     scintillement, reflet sur le bord du verre.
+   Un seul calque plein écran, en mélange alpha normal (pas de
+   mix-blend-mode : un mode de fusion force le navigateur à recomposer
+   toute la page à chaque image, c'est ce qui coûte le plus cher).
 
-   Limite : WebGL ne peut pas lire les pixels du HTML, donc le contenu
-   lui-même n'est pas déformé en barillet ; seul le cadre l'est.
+   Le shader produit à la fois de l'ombre (noir translucide : balayage,
+   vignettage, cadre bombé du tube) et de la lumière (blanc-cyan
+   translucide : bande de rafraîchissement, grain, reflet du verre),
+   combinées en alpha prémultiplié.
+
+   Économies :
+   - rendu en pixels CSS (pas en pixels Retina) : 4× moins de fragments ;
+   - 30 images/s au plus, et rien du tout quand l'intensité est à 0 ;
+   - pas de rendu quand la fenêtre est cachée (requestAnimationFrame).
 
    F2 fait défiler les intensités (100 % → 50 % → coupé), mémorisées.
+   AnubisCRT.glitch() déclenche une déchirure d'image brève (transitions).
+
+   Limite : WebGL ne lit pas les pixels du HTML, le contenu n'est donc
+   pas déformé en barillet ; seul le cadre l'est.
    ===================================================================== */
 (() => {
   const LEVELS = [1, 0.5, 0];
+  const FRAME_MS = 1000 / 30;
   let level = Number(localStorage.getItem('anubis.crt') || 0) % LEVELS.length;
+  let glitchUntil = 0;
 
   const VERT = `
     attribute vec2 a;
     void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
 
   const FRAG = `
-    precision highp float;
-    uniform vec2  uRes;   // taille en pixels physiques
-    uniform float uDpr;
+    precision mediump float;
+    uniform vec2  uRes;     // pixels CSS
     uniform float uTime;
-    uniform float uK;     // intensité 0..1
-    uniform int   uMode;  // 0 = multiply (ombres), 1 = screen (lumières)
+    uniform float uK;       // intensité 0..1
+    uniform float uGlitch;  // 0..1, retombe après une transition
 
     float hash(vec2 p){
       p = fract(p * vec2(443.897, 441.423));
@@ -42,68 +52,61 @@
       vec2 frag = gl_FragCoord.xy;
       vec2 c = uRes * 0.5;
       vec2 p = frag - c;
-      vec2 n = p / c;                                  // -1..1
-
-      // Verre bombé : les coordonnées gonflent vers les bords, ce qui
-      // arrondit les coins du cadre en « coussin ».
-      vec2 w = p * (1.0 + 0.022 * dot(n, n));
-      float d = sdRoundBox(w, c - 2.0 * uDpr, 26.0 * uDpr);
-      float inside = 1.0 - smoothstep(-1.5 * uDpr, 0.0, d);
-
+      vec2 n = p / c;
       float t = uTime;
 
-      if (uMode == 0) {
-        // ---- OMBRES -------------------------------------------------
-        float y = frag.y / uDpr;
-        float scan = pow(0.5 + 0.5 * sin(y * 6.2831853 / 3.0), 1.5);
-        float dark = (1.0 - scan) * 0.18;
+      // Verre bombé : coins arrondis « en coussin ».
+      vec2 w = p * (1.0 + 0.022 * dot(n, n));
+      float d = sdRoundBox(w, c - 2.0, 26.0);
+      float inside = 1.0 - smoothstep(-1.5, 0.0, d);
 
-        float vig = smoothstep(0.55, 1.45, length(n * vec2(0.92, 1.0)));
-        dark += vig * 0.55;
+      // ---- ombre ----
+      float scan = pow(0.5 + 0.5 * sin(frag.y * 6.2831853 / 3.0), 1.5);
+      float dark = (1.0 - scan) * 0.20;
+      dark += smoothstep(0.55, 1.45, length(n * vec2(0.92, 1.0))) * 0.55;
+      float flick = 0.012 * sin(t * 110.0) + 0.006 * sin(t * 23.0);
+      dark += max(0.0, -flick);
 
-        float flick = 0.012 * sin(t * 110.0) + 0.006 * sin(t * 23.0);
-        dark += max(0.0, -flick);
+      // ---- lumière ----
+      float by = 1.0 - frag.y / uRes.y;
+      float roll = exp(-pow((by - fract(t * 0.055)) * 12.0, 2.0)) * 0.045;
+      float grain = max(0.0, hash(frag + fract(t * 37.0) * vec2(97.0, 53.0)) - 0.5) * 0.07;
+      float rim = exp(-abs(d) / 9.0) * 0.16;
+      float light = roll + grain + max(0.0, flick) + rim;
+      vec3 lcol = mix(vec3(0.55, 0.95, 1.0), vec3(0.10, 0.85, 1.0), rim / (light + 1e-4));
 
-        // Grille d'ouverture : triades verticales R, V, B.
-        float tri = mod(floor(frag.x / max(1.0, uDpr * 0.5)), 3.0);
-        vec3 mask = tri < 0.5 ? vec3(1.0, 0.72, 0.72)
-                  : tri < 1.5 ? vec3(0.72, 1.0, 0.72)
-                              : vec3(0.72, 0.72, 1.0);
-
-        vec3 f = vec3(1.0 - dark) * mix(vec3(1.0), mask, 0.55);
-        f = mix(vec3(1.0), f, uK);
-        f *= inside;                                   // hors du verre : noir
-        gl_FragColor = vec4(f, 1.0);
-      } else {
-        // ---- LUMIÈRES -----------------------------------------------
-        float by = 1.0 - frag.y / uRes.y;              // 0 en haut
-        float bd = by - fract(t * 0.055);
-        float roll = exp(-pow(bd * 12.0, 2.0)) * 0.045;
-
-        float g = hash(frag + fract(t * 37.0) * vec2(97.0, 53.0));
-        float grain = max(0.0, g - 0.5) * 0.07;
-
-        float flick = max(0.0, 0.012 * sin(t * 110.0) + 0.006 * sin(t * 23.0));
-
-        float rim = exp(-abs(d) / (9.0 * uDpr)) * inside;
-
-        vec3 col = vec3(0.55, 0.95, 1.0) * (roll + grain + flick)
-                 + vec3(0.10, 0.85, 1.0) * rim * 0.16;
-        gl_FragColor = vec4(col * uK * inside, 1.0);
+      // ---- déchirure de transition ----
+      if (uGlitch > 0.0) {
+        float row = floor(frag.y / 7.0);
+        float r = hash(vec2(row, floor(t * 24.0)));
+        float band = step(1.0 - 0.22 * uGlitch, r);
+        light += band * 0.18 * uGlitch;
+        lcol = mix(lcol, r > 0.5 ? vec3(1.0, 0.16, 0.43) : vec3(0.1, 0.95, 1.0), band);
+        dark += step(r, 0.10 * uGlitch) * 0.35;
       }
+
+      dark  = clamp(dark * uK, 0.0, 1.0);
+      light = clamp(light * uK, 0.0, 1.0);
+      float a = dark + light - dark * light;
+      vec3 col = lcol * light;                    // prémultiplié
+      // Hors du verre : noir opaque.
+      a = mix(1.0, a, inside);
+      col *= inside;
+      gl_FragColor = vec4(col, a);
     }`;
 
-  function layer(mode, blend) {
-    const cv = document.createElement('canvas');
-    cv.className = 'crtgl';
-    Object.assign(cv.style, {
-      position: 'fixed', inset: '0', width: '100%', height: '100%',
-      zIndex: 61, pointerEvents: 'none', mixBlendMode: blend,
-    });
-    document.body.appendChild(cv);
-    const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
-    if (!gl) { cv.remove(); return null; }
+  const cv = document.createElement('canvas');
+  cv.id = 'crtgl';
+  Object.assign(cv.style, {
+    position: 'fixed', inset: '0', width: '100%', height: '100%',
+    zIndex: 61, pointerEvents: 'none',
+  });
+  document.body.appendChild(cv);
 
+  let gl, u;
+  try {
+    gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+    if (!gl) throw new Error('WebGL indisponible');
     const sh = (type, src) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, src); gl.compileShader(s);
@@ -116,56 +119,42 @@
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
-
-    // Un seul triangle qui couvre tout l'écran.
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'a');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-
-    const u = {};
-    for (const k of ['uRes', 'uDpr', 'uTime', 'uK', 'uMode']) u[k] = gl.getUniformLocation(prog, k);
-    gl.uniform1i(u.uMode, mode);
-    return { cv, gl, u };
-  }
-
-  let layers;
-  try {
-    layers = [layer(0, 'multiply'), layer(1, 'screen')];
-    if (layers.some(l => !l)) throw new Error('WebGL indisponible');
+    u = {};
+    for (const k of ['uRes', 'uTime', 'uK', 'uGlitch']) u[k] = gl.getUniformLocation(prog, k);
   } catch (err) {
     console.warn('[crt] repli CSS :', err);
-    (layers || []).forEach(l => l && l.cv.remove());
+    cv.remove();
     document.body.classList.add('no-gl');
     return;
   }
   document.body.classList.add('gl');
 
   function resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    for (const { cv, gl, u } of layers) {
-      cv.width = Math.round(innerWidth * dpr);
-      cv.height = Math.round(innerHeight * dpr);
-      gl.viewport(0, 0, cv.width, cv.height);
-      gl.uniform2f(u.uRes, cv.width, cv.height);
-      gl.uniform1f(u.uDpr, dpr);
-    }
+    cv.width = innerWidth;           // pixels CSS : le canvas est étiré, c'est voulu
+    cv.height = innerHeight;
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(u.uRes, cv.width, cv.height);
   }
   resize();
   addEventListener('resize', resize);
 
   const t0 = performance.now();
+  let lastDraw = 0;
   (function frame(now) {
-    const k = LEVELS[level];
-    for (const { cv, gl, u } of layers) {
-      cv.style.display = k ? 'block' : 'none';
-      if (!k) continue;
-      gl.uniform1f(u.uTime, (now - t0) / 1000);
-      gl.uniform1f(u.uK, k);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
     requestAnimationFrame(frame);
+    const k = LEVELS[level];
+    cv.style.display = k ? 'block' : 'none';
+    if (!k || now - lastDraw < FRAME_MS) return;
+    lastDraw = now;
+    gl.uniform1f(u.uTime, (now - t0) / 1000);
+    gl.uniform1f(u.uK, k);
+    gl.uniform1f(u.uGlitch, Math.max(0, (glitchUntil - now) / 260));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   })(t0);
 
   window.AnubisCRT = {
@@ -175,5 +164,7 @@
       localStorage.setItem('anubis.crt', String(level));
       return Math.round(LEVELS[level] * 100);
     },
+    /** Déchirure d'image brève, dessinée par le shader (gratuite pour le DOM). */
+    glitch() { glitchUntil = performance.now() + 260; },
   };
 })();

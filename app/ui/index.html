@@ -28,7 +28,8 @@ html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mo
 body.gl #crt{display:none}
 #drag{position:fixed;top:0;left:0;right:0;height:30px;z-index:70;cursor:default}
 body.burst #stage{animation:burst .24s steps(3)}
-@keyframes burst{0%{transform:none}33%{transform:translate(-7px,2px) skewX(5deg);filter:drop-shadow(3px 0 #ff2a6d) drop-shadow(-3px 0 #19f3ff)}66%{transform:translate(6px,-2px);filter:hue-rotate(50deg) brightness(1.4)}100%{transform:none;filter:none}}
+@keyframes burst{0%{transform:none}33%{transform:translate(-7px,2px) skewX(5deg)}66%{transform:translate(6px,-2px)}100%{transform:none}}
+.dis,.dis *{text-shadow:none!important}
 body.micro #stage{animation:micro .1s steps(2)}
 @keyframes micro{50%{opacity:.82;transform:translateX(2px)}}
 
@@ -283,18 +284,26 @@ function textNodes(root){
   while(w.nextNode())out.push(w.currentNode);return out;
 }
 const blank=s=>s.replace(/\S/g,' ');
+/* Déchiffrage du texte : une seule boucle d'animation pour tous les nœuds,
+   et le texte n'est réécrit que ~22 fois/s (chaque réécriture = un repeint). */
+const scrJobs=new Set();let scrRAF=0;
+function scrTick(now){
+  for(const j of scrJobs){
+    if(now<j.t0)continue;
+    const p=Math.min(1,(now-j.t0)/j.dur);
+    if(p>=1){j.node.nodeValue=j.final;scrJobs.delete(j);j.res();continue}
+    if(now<j.tUp)continue;
+    j.tUp=now+45;
+    const rev=Math.floor(p*j.n);let s=j.final.slice(0,rev);
+    for(let i=rev;i<j.n;i++){const c=j.final[i];s+=/\s/.test(c)?c:(i<rev+4?rg():' ')}
+    j.node.nodeValue=s;
+  }
+  scrRAF=scrJobs.size?requestAnimationFrame(scrTick):0;
+}
 function scrambleNode(node,final,delay,dur){
   return new Promise(res=>{
-    const t0=performance.now()+delay,n=final.length;
-    function tick(now){
-      if(now<t0){requestAnimationFrame(tick);return}
-      const p=Math.min(1,(now-t0)/dur),rev=Math.floor(p*n);
-      let s=final.slice(0,rev);
-      for(let i=rev;i<n;i++){const c=final[i];s+=/\s/.test(c)?c:(i<rev+5?rg():' ')}
-      node.nodeValue=s;
-      if(p<1)requestAnimationFrame(tick);else{node.nodeValue=final;res()}
-    }
-    requestAnimationFrame(tick);
+    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,tUp:0});
+    if(!scrRAF)scrRAF=requestAnimationFrame(scrTick);
   });
 }
 function scrambleAll(root,base=0,stagger=10,maxDur=180){
@@ -304,25 +313,20 @@ function decorate(root){
   const ps=[...root.querySelectorAll('.panel')];if(root.classList.contains('panel'))ps.push(root);
   ps.forEach(p=>{if(!p.querySelector(':scope>.bd'))p.prepend(Object.assign(document.createElement('i'),{className:'bd'}))});
 }
-function splitChars(root){
-  textNodes(root).forEach(n=>{
-    const f=document.createDocumentFragment();
-    for(const c of n.nodeValue){
-      if(/\s/.test(c)){f.appendChild(document.createTextNode(c));continue}
-      const s=document.createElement('span');s.className='ch';s.textContent=c;f.appendChild(s);
-    }
-    n.replaceWith(f);
-  });
-}
 
-/* ---------------- Assemble / Disassemble ---------------- */
+/* ---------------- Assemble / Disassemble ----------------
+   Règle de performance : on n'anime QUE transform et opacity (gérés par le
+   compositeur GPU, sans repeint). Pas de filter, pas de blur, pas de
+   clip-path, et un nombre borné d'éléments animés. */
+const FX={maxFly:160};                 // pièces qui s'envolent vraiment
+const HEAD='.mt,.ct,.big,.rt,.title-bar .t,.phase';   // découpés lettre par lettre
+const BD_OPEN=[{transform:'scale(0,.006)',opacity:0},{transform:'scale(1,.006)',opacity:1,offset:.45},{transform:'scale(1,1)',opacity:1}];
+const BD_CLOSE=[...BD_OPEN].reverse();
+
 async function assemble(root){
   const nodes=textNodes(root),finals=nodes.map(n=>n.nodeValue);
   nodes.forEach(n=>n.nodeValue=blank(n.nodeValue));
-  root.querySelectorAll('.bd').forEach((b,i)=>b.animate([
-    {clipPath:'inset(50% 50% 50% 50%)',opacity:0},
-    {clipPath:'inset(49.5% 0 49.5% 0)',opacity:1,offset:.45},
-    {clipPath:'inset(0 0 0 0)',opacity:1}],{duration:560,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+  root.querySelectorAll('.bd').forEach((b,i)=>b.animate(BD_OPEN,{duration:520,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
   root.querySelectorAll('.pop').forEach((p,i)=>p.animate([{opacity:0},{opacity:.7,offset:.2},{opacity:.1,offset:.35},{opacity:1}],{duration:700,delay:200+i*80,fill:'backwards'}));
   root.querySelectorAll('[data-ns]').forEach(p=>p.animate([
     {opacity:0,transform:'scale(1.4,.02)'},{opacity:1,transform:'scale(1,.02)',offset:.3},
@@ -332,29 +336,56 @@ async function assemble(root){
   const st=Math.min(26,900/Math.max(1,pos.length));
   await Promise.all(pos.map((p,k)=>scrambleNode(nodes[p.i],finals[p.i],140+k*st,Math.max(180,Math.min(650,finals[p.i].length*14)))));
 }
+/* Titres : une pièce par lettre. Reste du texte : une pièce par mot. */
+function splitPieces(root){
+  const pieces=[];
+  textNodes(root).forEach(n=>{
+    const head=!!n.parentElement.closest(HEAD);
+    const f=document.createDocumentFragment();
+    for(const c of head?[...n.nodeValue]:n.nodeValue.split(/(\s+)/)){
+      if(!c)continue;
+      if(/^\s+$/.test(c)){f.appendChild(document.createTextNode(c));continue}
+      const el=document.createElement('span');el.className='ch';el.textContent=c;f.appendChild(el);
+      pieces.push({el,head});
+    }
+    n.replaceWith(f);
+  });
+  return pieces;
+}
 async function disassemble(root){
   burst();
-  splitChars(root);
-  const chars=[...root.querySelectorAll('.ch')],cx=innerWidth/2,cy=innerHeight/2;
-  const rects=chars.map(c=>c.getBoundingClientRect());
+  root.classList.add('dis');                 // coupe les halos de texte pendant la sortie
+  const pieces=splitPieces(root);
+  const heads=pieces.filter(p=>p.head),rest=pieces.filter(p=>!p.head);
+  for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]}
+  const fly=heads.concat(rest).slice(0,FX.maxFly),flying=new Set(fly);
+  // Les glyphes parasites sont posés AVANT la mesure : une seule mise en page.
+  for(const p of fly)if(p.head&&Math.random()<.4){p.el.textContent=rg();if(Math.random()<.3)p.el.style.color='#ff2a6d'}
+  const cx=innerWidth/2,cy=innerHeight/2,rects=fly.map(p=>p.el.getBoundingClientRect());
   let maxT=0;
-  chars.forEach((c,i)=>{
+  fly.forEach((p,i)=>{
     const b=rects[i];
     const dx=(b.left-cx)*rnd(.15,.9)+rnd(-90,90),dy=(b.top-cy)*rnd(.1,.5)+rnd(30,280);
-    const delay=(b.top/innerHeight)*260+rnd(0,260),dur=rnd(420,780);
+    const delay=(b.top/innerHeight)*240+rnd(0,240),dur=rnd(420,720);
     maxT=Math.max(maxT,delay+dur);
-    if(Math.random()<.55)setTimeout(()=>{c.textContent=rg();if(Math.random()<.3)c.style.color='#ff2a6d'},delay+rnd(0,140));
-    c.animate([{transform:'none',opacity:1,filter:'blur(0)'},{opacity:1,offset:.15},
-      {transform:`translate(${dx}px,${dy}px) rotate(${rnd(-200,200)}deg) scale(${rnd(.2,1.7)})`,opacity:0,filter:'blur(3px)'}],
+    p.el.animate([{transform:'none',opacity:1},{opacity:1,offset:.2},
+      {transform:`translate(${dx|0}px,${dy|0}px) rotate(${rnd(-200,200)|0}deg) scale(${rnd(.2,1.6).toFixed(2)})`,opacity:0}],
       {duration:dur,delay,easing:'cubic-bezier(.5,0,.9,.5)',fill:'forwards'});
   });
-  root.querySelectorAll('.bd').forEach(b=>{const d=rnd(80,380);maxT=Math.max(maxT,d+520);
-    b.animate([{clipPath:'inset(0 0 0 0)',opacity:1},{clipPath:'inset(49.5% 0 49.5% 0)',opacity:1,offset:.5},{clipPath:'inset(49.5% 50% 49.5% 50%)',opacity:0}],{duration:520,delay:d,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'})});
+  // Le reste disparaît par salves (simple changement de visibilité, aucun objet d'animation).
+  const still=pieces.filter(p=>!flying.has(p));
+  for(let k=0;k<6;k++)setTimeout(()=>{for(let i=k;i<still.length;i+=6)still[i].el.style.visibility='hidden'},60+k*70);
+  root.querySelectorAll('.bd').forEach(b=>{const d=rnd(80,360);maxT=Math.max(maxT,d+480);
+    b.animate(BD_CLOSE,{duration:480,delay:d,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'})});
   root.querySelectorAll('.pop').forEach(p=>p.animate([{opacity:1},{opacity:.15,offset:.2},{opacity:.8,offset:.3},{opacity:0}],{duration:420,delay:rnd(0,200),fill:'forwards'}));
   root.querySelectorAll('[data-ns]').forEach(p=>p.animate([{transform:'none',opacity:1},{transform:'skewX(25deg) translateX(-30px)',opacity:.8,offset:.35},{transform:'scale(1.5,.02)',opacity:0}],{duration:520,delay:rnd(0,180),easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
-  await sleep(Math.min(maxT,1150)+60);
+  await sleep(Math.min(maxT,1100)+40);
 }
-function burst(){document.body.classList.remove('burst');void document.body.offsetWidth;document.body.classList.add('burst');setTimeout(()=>document.body.classList.remove('burst'),260)}
+function burst(){
+  window.AnubisCRT&&AnubisCRT.glitch();     // la déchirure est dessinée par le shader
+  document.body.classList.remove('burst');void document.body.offsetWidth;document.body.classList.add('burst');
+  setTimeout(()=>document.body.classList.remove('burst'),260);
+}
 
 /* ---------------- Screen manager ---------------- */
 let cur=null,busy=false,queued=null;
@@ -388,21 +419,27 @@ function toast(msg,bad){const t=$('#toast');t.className=bad?'bad':'';t.textConte
   t.animate([{opacity:0,transform:'translateX(-50%) scale(1,.05)'},{opacity:1,transform:'translateX(-50%)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});
   scrambleAll(t,0,0,260);clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2400)}
 function shake(el){el.animate([{transform:'translateX(0)'},{transform:'translateX(-10px)'},{transform:'translateX(9px)'},{transform:'translateX(-6px)'},{transform:'translateX(0)'}],{duration:280})}
-function sweep(el){const b=el.querySelector(':scope>.bd');b&&b.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'})}
+function sweep(el){const b=el.querySelector(':scope>.bd');if(!b)return;b.style.transformOrigin='left center';b.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>b.style.transformOrigin=''}
 const keys=list=>`<div class="keys">${list.map(([k,l])=>`<span><kbd>${k}</kbd>${l}</span>`).join('')}</div>`;
 
 /* ---------------- Background + clock + ambient flicker ---------------- */
 (()=>{const c=$('#bg'),g=c.getContext('2d');let W,H;
-  function rs(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
-  rs();addEventListener('resize',rs);const lit=[],pk=[],S=32;
-  (function f(){g.clearRect(0,0,W,H);g.fillStyle='rgba(25,243,255,.08)';
-    for(let x=S/2;x<W;x+=S)for(let y=S/2;y<H;y+=S)g.fillRect(x,y,1,1);
-    if(Math.random()<.5)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
-    for(let i=lit.length-1;i>=0;i--){const d=lit[i];d.l-=.014;if(d.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${d.l*.55})`;g.fillRect(d.x-1,d.y-1,3,3)}
-    if(Math.random()<.025)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(4,13),len:rnd(60,240)});
+  // La grille de points est statique : dessinée une fois hors écran, puis recopiée.
+  const grid=document.createElement('canvas'),gg=grid.getContext('2d'),S=32;
+  function rs(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
+    for(const [cv,cx] of [[c,g],[grid,gg]]){cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+    gg.fillStyle='rgba(25,243,255,.08)';for(let x=S/2;x<W;x+=S)for(let y=S/2;y<H;y+=S)gg.fillRect(x,y,1,1)}
+  rs();addEventListener('resize',rs);const lit=[],pk=[];let last=0;
+  (function f(now){requestAnimationFrame(f);
+    if(now-last<33)return;last=now;          // 30 images/s suffisent pour ce décor
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(grid,0,0);
+    const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);
+    if(Math.random()<.6)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
+    for(let i=lit.length-1;i>=0;i--){const p=lit[i];p.l-=.028;if(p.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${p.l*.55})`;g.fillRect(p.x-1,p.y-1,3,3)}
+    if(Math.random()<.05)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(60,240)});
     for(let i=pk.length-1;i>=0;i--){const p=pk[i];p.x+=p.v;if(p.x-p.len>W){pk.splice(i,1);continue}
       const gr=g.createLinearGradient(p.x-p.len,0,p.x,0);gr.addColorStop(0,'rgba(25,243,255,0)');gr.addColorStop(1,'rgba(25,243,255,.4)');g.fillStyle=gr;g.fillRect(p.x-p.len,p.y,p.len,1)}
-    requestAnimationFrame(f)})();
+  })(0);
   const pad=n=>String(n).padStart(2,'0');
   setInterval(()=>{const d=new Date();$('#clock').textContent=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} · ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`},250);
   (function m(){setTimeout(()=>{if(!busy){document.body.classList.add('micro');setTimeout(()=>document.body.classList.remove('micro'),110)}m()},rnd(3500,9000))})();
@@ -506,7 +543,7 @@ function Menu(){
   const paint=()=>rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));paint();
   const move=n=>{sel=(n+rows.length)%rows.length;state.menuSel=sel;paint();sweep(rows[sel]);scrambleAll($('.mt',rows[sel]),0,0,200)};
   const pick=async()=>{if(locked)return;locked=true;const r=rows[sel];
-    r.animate([{filter:'brightness(1)'},{filter:'brightness(2.5)'},{filter:'brightness(1)'}],{duration:160});await sleep(140);items[sel].go()};
+    r.animate([{opacity:1},{opacity:.35},{opacity:1}],{duration:160});await sleep(140);items[sel].go()};
   return {el,key(e){
     if(e.key==='ArrowUp')move(sel-1);else if(e.key==='ArrowDown')move(sel+1);
     else if(e.key==='Enter'||e.key===' ')pick();
