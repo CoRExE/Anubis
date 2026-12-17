@@ -106,7 +106,7 @@ impl DeviceImpl {
             );
 
             if res != 0 {
-                return Ok(length as u64);
+                Ok(length as u64)
             } else {
                 let err = std::io::Error::last_os_error();
                 anyhow::bail!("{}", crate::i18n::windows_ioctl_length_error(&err));

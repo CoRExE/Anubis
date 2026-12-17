@@ -76,12 +76,12 @@ pub enum Msg {
 impl Msg {
     pub fn get(&self) -> &'static str {
         match get_lang() {
-            Language::French => self.to_fr(),
-            Language::English => self.to_en(),
+            Language::French => self.fr(),
+            Language::English => self.en(),
         }
     }
 
-    fn to_fr(&self) -> &'static str {
+    fn fr(self) -> &'static str {
         match self {
             Msg::SecurityWarningTitle => "=== AVERTISSEMENT DE SÉCURITÉ ===",
             Msg::SecurityWarningLine1 => {
@@ -163,7 +163,7 @@ impl Msg {
         }
     }
 
-    fn to_en(&self) -> &'static str {
+    fn en(self) -> &'static str {
         match self {
             Msg::SecurityWarningTitle => "=== SECURITY WARNING ===",
             Msg::SecurityWarningLine1 => "This program writes directly to the selected device.",
@@ -234,146 +234,129 @@ impl Msg {
 
 pub fn final_config_device(device: &str) -> String {
     match get_lang() {
-        Language::French => format!("- Périphérique : {}", device),
-        Language::English => format!("- Device: {}", device),
+        Language::French => format!("- Périphérique : {device}"),
+        Language::English => format!("- Device: {device}"),
     }
 }
 
 pub fn final_config_points(points: u32) -> String {
     match get_lang() {
-        Language::French => format!("- Points à vérifier : {}", points),
-        Language::English => format!("- Verification points: {}", points),
+        Language::French => format!("- Points à vérifier : {points}"),
+        Language::English => format!("- Verification points: {points}"),
     }
 }
 
 pub fn error_opening_device(err: &anyhow::Error) -> String {
     match get_lang() {
-        Language::French => format!("Erreur lors de l'ouverture du périphérique : {:#}", err),
-        Language::English => format!("Error opening device: {:#}", err),
+        Language::French => format!("Erreur lors de l'ouverture du périphérique : {err:#}"),
+        Language::English => format!("Error opening device: {err:#}"),
     }
 }
 
 pub fn detected_capacity(size_gb: f64) -> String {
     match get_lang() {
-        Language::French => format!("Capacité détectée : {:.2} Go", size_gb),
-        Language::English => format!("Detected capacity: {:.2} GB", size_gb),
+        Language::French => format!("Capacité détectée : {size_gb:.2} Go"),
+        Language::English => format!("Detected capacity: {size_gb:.2} GB"),
     }
 }
 
 pub fn report_success(successful: u32, total: u32) -> String {
     match get_lang() {
-        Language::French => format!("Points vérifiés avec succès : {} / {}", successful, total),
-        Language::English => format!("Points verified successfully: {} / {}", successful, total),
+        Language::French => format!("Points vérifiés avec succès : {successful} / {total}"),
+        Language::English => format!("Points verified successfully: {successful} / {total}"),
     }
 }
 
 pub fn report_failed(failed: u32) -> String {
     match get_lang() {
-        Language::French => format!("Points falsifiés (Spoofing) : {}", failed),
-        Language::English => format!("Spoofed points (capacity spoofing): {}", failed),
+        Language::French => format!("Points falsifiés (Spoofing) : {failed}"),
+        Language::English => format!("Spoofed points (capacity spoofing): {failed}"),
     }
 }
 
 pub fn report_error(errors: u32) -> String {
     match get_lang() {
-        Language::French => format!("Erreurs de lecture/écriture : {}", errors),
-        Language::English => format!("Read/write errors: {}", errors),
+        Language::French => format!("Erreurs de lecture/écriture : {errors}"),
+        Language::English => format!("Read/write errors: {errors}"),
     }
 }
 
 pub fn alert_true_capacity(capacity_gb: f64) -> String {
     match get_lang() {
-        Language::French => format!("💥 CAPACITÉ RÉELLE ESTIMÉE : {:.2} Go", capacity_gb),
-        Language::English => format!("💥 ESTIMATED TRUE CAPACITY: {:.2} GB", capacity_gb),
+        Language::French => format!("💥 CAPACITÉ RÉELLE ESTIMÉE : {capacity_gb:.2} Go"),
+        Language::English => format!("💥 ESTIMATED TRUE CAPACITY: {capacity_gb:.2} GB"),
     }
 }
 
 pub fn ui_num_points_help(size_gb: f64, recommended: u32) -> String {
     match get_lang() {
-        Language::French => format!(
-            "Valeur recommandée pour ce disque ({:.1} Go) : {}",
-            size_gb, recommended
-        ),
-        Language::English => format!(
-            "Recommended value for this drive ({:.1} GB): {}",
-            size_gb, recommended
-        ),
+        Language::French => {
+            format!("Valeur recommandée pour ce disque ({size_gb:.1} Go) : {recommended}")
+        }
+        Language::English => {
+            format!("Recommended value for this drive ({size_gb:.1} GB): {recommended}")
+        }
     }
 }
 
 pub fn checker_restore_failed(offset: u64) -> String {
     match get_lang() {
-        Language::French => format!(
-            "ALERTE: Impossible de restaurer le bloc à l'offset {}.",
-            offset
-        ),
-        Language::English => format!("WARNING: Failed to restore block at offset {}.", offset),
+        Language::French => format!("ALERTE: Impossible de restaurer le bloc à l'offset {offset}."),
+        Language::English => format!("WARNING: Failed to restore block at offset {offset}."),
     }
 }
 
 pub fn macos_unmount_error_open(path: &str) -> String {
     match get_lang() {
-        Language::French => format!("Impossible d'ouvrir {} même après démontage.", path),
-        Language::English => format!("Unable to open {} even after unmounting.", path),
+        Language::French => format!("Impossible d'ouvrir {path} même après démontage."),
+        Language::English => format!("Unable to open {path} even after unmounting."),
     }
 }
 
 pub fn macos_unmount_error_dismount(base_path: &str) -> String {
     match get_lang() {
         Language::French => format!(
-            "Impossible de démonter {}. Démontez-le manuellement avec l'Utilitaire de Disque.",
-            base_path
+            "Impossible de démonter {base_path}. Démontez-le manuellement avec l'Utilitaire de Disque."
         ),
-        Language::English => format!(
-            "Unable to unmount {}. Please unmount it manually using Disk Utility.",
-            base_path
-        ),
+        Language::English => {
+            format!("Unable to unmount {base_path}. Please unmount it manually using Disk Utility.")
+        }
     }
 }
 
 pub fn unix_open_error_sudo(path: &str) -> String {
     match get_lang() {
-        Language::French => format!(
-            "Impossible d'ouvrir le périphérique {}. Vérifiez vos privilèges (sudo).",
-            path
-        ),
-        Language::English => format!(
-            "Unable to open device {}. Please check your privileges (sudo).",
-            path
-        ),
+        Language::French => {
+            format!("Impossible d'ouvrir le périphérique {path}. Vérifiez vos privilèges (sudo).")
+        }
+        Language::English => {
+            format!("Unable to open device {path}. Please check your privileges (sudo).")
+        }
     }
 }
 
 pub fn windows_open_error_admin(path: &str) -> String {
     match get_lang() {
         Language::French => format!(
-            "Impossible d'ouvrir le périphérique {}. Vérifiez vos privilèges (Administrateur).",
-            path
+            "Impossible d'ouvrir le périphérique {path}. Vérifiez vos privilèges (Administrateur)."
         ),
-        Language::English => format!(
-            "Unable to open device {}. Please check your privileges (Administrator).",
-            path
-        ),
+        Language::English => {
+            format!("Unable to open device {path}. Please check your privileges (Administrator).")
+        }
     }
 }
 
 pub fn windows_ioctl_length_error(err: &std::io::Error) -> String {
     match get_lang() {
-        Language::French => format!(
-            "Échec de DeviceIoControl (IOCTL_DISK_GET_LENGTH_INFO): {}",
-            err
-        ),
-        Language::English => format!(
-            "DeviceIoControl failed (IOCTL_DISK_GET_LENGTH_INFO): {}",
-            err
-        ),
+        Language::French => format!("Échec de DeviceIoControl (IOCTL_DISK_GET_LENGTH_INFO): {err}"),
+        Language::English => format!("DeviceIoControl failed (IOCTL_DISK_GET_LENGTH_INFO): {err}"),
     }
 }
 
 pub fn drive_display_name(location: &str, name: &str, size_gb: f64, path: &str) -> String {
     match get_lang() {
-        Language::French => format!("{} {} ({:.1} Go) - {}", location, name, size_gb, path),
-        Language::English => format!("{} {} ({:.1} GB) - {}", location, name, size_gb, path),
+        Language::French => format!("{location} {name} ({size_gb:.1} Go) - {path}"),
+        Language::English => format!("{location} {name} ({size_gb:.1} GB) - {path}"),
     }
 }
 
@@ -384,14 +367,8 @@ pub fn drive_display_name_lecteur(
     path: &str,
 ) -> String {
     match get_lang() {
-        Language::French => format!(
-            "{} Lecteur {} ({:.1} Go) - {}",
-            location, device_id, size_gb, path
-        ),
-        Language::English => format!(
-            "{} Drive {} ({:.1} GB) - {}",
-            location, device_id, size_gb, path
-        ),
+        Language::French => format!("{location} Lecteur {device_id} ({size_gb:.1} Go) - {path}"),
+        Language::English => format!("{location} Drive {device_id} ({size_gb:.1} GB) - {path}"),
     }
 }
 
@@ -403,20 +380,18 @@ pub fn drive_display_name_lecteur_volume(
     path: &str,
 ) -> String {
     match get_lang() {
-        Language::French => format!(
-            "{} Lecteur {} '{}' ({:.1} Go) - {}",
-            location, device_id, volume_name, size_gb, path
-        ),
-        Language::English => format!(
-            "{} Drive {} '{}' ({:.1} GB) - {}",
-            location, device_id, volume_name, size_gb, path
-        ),
+        Language::French => {
+            format!("{location} Lecteur {device_id} '{volume_name}' ({size_gb:.1} Go) - {path}")
+        }
+        Language::English => {
+            format!("{location} Drive {device_id} '{volume_name}' ({size_gb:.1} GB) - {path}")
+        }
     }
 }
 
 pub fn drive_display_name_simple(letter: char, path: &str) -> String {
     match get_lang() {
-        Language::French => format!("[Lecteur] {}: - {}", letter, path),
-        Language::English => format!("[Drive] {}: - {}", letter, path),
+        Language::French => format!("[Lecteur] {letter}: - {path}"),
+        Language::English => format!("[Drive] {letter}: - {path}"),
     }
 }

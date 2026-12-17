@@ -27,7 +27,7 @@ fn list_platform_drives() -> Vec<DriveInfo> {
     // On Windows, we must target logical volumes (e.g. \\.\D:) instead of physical drives
     // to obtain OS lock authorization (FSCTL_LOCK_VOLUME) and perform raw writes.
     let output = Command::new("powershell")
-        .args(&[
+        .args([
             "-NoProfile", 
             "-Command", 
             "Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID, VolumeName, Size, DriveType | ConvertTo-Csv -NoTypeInformation"
@@ -63,7 +63,7 @@ fn list_platform_drives() -> Vec<DriveInfo> {
                 } // Ignore empty drives (e.g., optical drives with no media)
 
                 let size_gb = size_bytes as f64 / 1_000_000_000.0;
-                let path = format!("\\\\.\\{}", device_id);
+                let path = format!("\\\\.\\{device_id}");
 
                 let location = if drive_type == "2" {
                     Msg::LocationUsb.get()
@@ -123,7 +123,7 @@ fn list_platform_drives() -> Vec<DriveInfo> {
 
     // Use -b for bytes output, -n to omit headers
     let output = Command::new("lsblk")
-        .args(&["-b", "-d", "-n", "-o", "NAME,MODEL,SIZE,RM"])
+        .args(["-b", "-d", "-n", "-o", "NAME,MODEL,SIZE,RM"])
         .output();
 
     if let Ok(out) = output {
@@ -184,7 +184,7 @@ fn list_platform_drives() -> Vec<DriveInfo> {
             {
                 let parts: Vec<&str> = line.split_whitespace().collect();
                 if let Some(path) = parts.first() {
-                    let info_output = Command::new("diskutil").args(&["info", path]).output();
+                    let info_output = Command::new("diskutil").args(["info", path]).output();
                     if let Ok(info_out) = info_output {
                         let info_str = String::from_utf8_lossy(&info_out.stdout);
                         let mut name = Msg::DriveUnknown.get().to_string();
@@ -312,7 +312,7 @@ fn physical_disk_for(path: &std::path::Path) -> Option<String> {
         Some(store) => field(&run("diskutil", &["info", &store])?, "Part of Whole:")?,
         None => field(&info, "Part of Whole:")?,
     };
-    Some(format!("/dev/r{}", whole))
+    Some(format!("/dev/r{whole}"))
 }
 
 #[cfg(target_os = "linux")]
@@ -333,7 +333,7 @@ fn physical_disk_for(path: &std::path::Path) -> Option<String> {
                 .to_string()
         })
     })?;
-    Some(format!("/dev/{}", name))
+    Some(format!("/dev/{name}"))
 }
 
 #[cfg(target_os = "windows")]
@@ -351,7 +351,7 @@ fn physical_disk_for(_path: &std::path::Path) -> Option<String> {
     None
 }
 
-#[cfg(test)]
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
 

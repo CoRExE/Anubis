@@ -35,7 +35,7 @@ impl DeviceImpl {
                     // diskutil uses /dev/diskX, not /dev/rdiskX
                     let base_path = path.replace("rdisk", "disk");
                     let status = std::process::Command::new("diskutil")
-                        .args(&["unmountDisk", &base_path])
+                        .args(["unmountDisk", &base_path])
                         .status()
                         .context("Failed to execute diskutil command")?;
 

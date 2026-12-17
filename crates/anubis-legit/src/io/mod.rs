@@ -127,7 +127,7 @@ mod tests {
                 assert_eq!(read_buf.as_slice()[0], 99);
             }
             Err(e) => {
-                println!("Skipping Direct I/O test due to fs/OS limitations: {}", e);
+                println!("Skipping Direct I/O test due to fs/OS limitations: {e}");
             }
         }
     }
