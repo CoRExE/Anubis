@@ -1,0 +1,5 @@
+/target
+**/target
+.DS_Store
+crates/anubis-legit/experiments/
+app/src-tauri/gen/
