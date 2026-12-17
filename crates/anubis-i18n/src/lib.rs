@@ -40,7 +40,8 @@ impl Language {
         Language::ALL.into_iter().find(|l| l.code() == primary)
     }
 
-    fn raw(self) -> &'static str {
+    /// The raw JSON catalog of this language, as the UI loads it.
+    pub fn json(self) -> &'static str {
         match self {
             Language::English => EN_JSON,
             Language::French => FR_JSON,
@@ -63,10 +64,14 @@ pub fn language() -> Language {
     }
 }
 
-/// Picks the language from the system locale (French if it is French, else English).
+/// Picks the language: `ANUBIS_LANG` if set to a known code, else the system
+/// locale (French if it is French, English otherwise).
 pub fn init_from_system() {
-    let locale = sys_locale::get_locale().unwrap_or_default();
-    set_language(Language::from_code(&locale).unwrap_or_default());
+    let lang = std::env::var("ANUBIS_LANG")
+        .ok()
+        .and_then(|code| Language::from_code(&code))
+        .or_else(|| sys_locale::get_locale().and_then(|l| Language::from_code(&l)));
+    set_language(lang.unwrap_or_default());
 }
 
 type Catalog = HashMap<String, String>;
@@ -75,7 +80,7 @@ fn catalog(lang: Language) -> &'static Catalog {
     static CATALOGS: OnceLock<[Catalog; 2]> = OnceLock::new();
     let all = CATALOGS.get_or_init(|| {
         Language::ALL.map(|l| {
-            serde_json::from_str(l.raw())
+            serde_json::from_str(l.json())
                 .unwrap_or_else(|e| panic!("locales/{}.json is not valid: {e}", l.code()))
         })
     });
