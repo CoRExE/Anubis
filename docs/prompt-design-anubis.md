@@ -15,7 +15,9 @@ Refais l'interface de ce projet en suivant la direction artistique et l'expérie
 
 ## Intention
 
-Un terminal d'intervention tout droit sorti d'un film de science-fiction (cyberpunk, Ghost in the Shell) : froid, précis, cinématographique. L'identité visuelle est **forte**, mais l'interface est **minimaliste** : elle prend le minimum de place, et chaque élément affiché sert à quelque chose. Le spectaculaire est réservé aux transitions ; au repos, l'écran est calme et lisible.
+Un terminal d'intervention tout droit sorti d'un film de science-fiction (cyberpunk, Ghost in the Shell) : froid, précis, cinématographique. L'identité visuelle est **forte**, mais l'interface est **minimaliste** : elle prend le minimum de place, et chaque élément affiché sert à quelque chose. Le spectaculaire est réservé aux transitions ; au repos, l'écran est calme et lisible. L'objectif reste fonctionnel : l'univers se sent, il ne ralentit jamais l'utilisateur.
+
+**Fenêtre compacte et adaptative :** la fenêtre est aussi petite que possible et change de taille selon l'écran (menu ≈ 440×290, liste de volumes ≈ 860×350, travail sur disque ≈ 940×560). Elle s'agrandit seulement quand il faut montrer un disque et ses secteurs. Pas de plein écran.
 
 ## Palette
 
@@ -44,14 +46,14 @@ Fond quasi noir, une couleur principale néon, une couleur d'alerte, deux couleu
 
 ## Composition
 
-- **Cadre HUD fixe** autour de l'écran : quatre équerres d'angle et quatre micro-libellés (identifiant de session, horloge, version, état du système).
+- **HUD minimal** : une seule ligne de micro-libellés en haut (nom, nombre de volumes, mode, horloge). Pas de cadre décoratif autour de l'écran.
 - **Panneaux** : fond sombre translucide, bordure fine cyan, deux petites équerres pleines sur les coins opposés. En-tête de panneau précédé d'un `▍`.
 - Paires **clé / valeur** alignées (libellé à gauche en secondaire, valeur à droite).
 - Barres de progression fines, avec une piste hachurée.
 - **Badges d'état** : texte en capitales dans un contour de la couleur de l'état.
 - **Barre de raccourcis** en bas de chaque écran : `[touche] ACTION`, la touche en pastille cyan pleine.
 - **Fond vivant mais discret** : une grille de points très pâle où quelques points s'allument au hasard, et de rares « paquets » lumineux qui traversent en ligne droite.
-- Aucun logo décoratif, aucune mascotte, aucune iconographie thématique. Le logo, c'est le nom en Orbitron avec un léger glitch chromatique (calques magenta/cyan décalés par moments).
+- Aucun logo décoratif, aucune mascotte, aucune iconographie thématique. Le logo, c'est le nom en Orbitron, sans effet permanent.
 
 ## Expérience
 
@@ -63,10 +65,10 @@ Fond quasi noir, une couleur principale néon, une couleur d'alerte, deux couleu
 
 ## Mouvement
 
-1. **Démarrage** : un journal de chargement défile ligne par ligne (`[module] description ....... OK`, statuts colorés), avec un flux hexadécimal sur le côté et une barre de progression. Puis le logo apparaît en glitch, suivi d'une ligne « SYSTÈME OPÉRATIONNEL » au curseur clignotant. `⏎` passe l'animation.
+1. **Démarrage** : un journal de chargement bref (≈ 1 s) défile ligne par ligne (`[module] description ....... OK`, statuts colorés) avec une barre de progression, puis le menu. Pas d'écran-titre. `⏎` passe l'animation.
 2. **Entrée d'écran (assemblage)** : les cadres se déplient (point → ligne → rectangle) en cascade, et le texte s'écrit de haut en bas : des caractères aléatoires se résolvent en texte final, de gauche à droite.
 3. **Sortie d'écran** : l'entrée rembobinée, et rien d'autre. Le texte s'efface en se brouillant, de bas en haut et de droite à gauche, puis les cadres se replient en ligne puis en point. Une seule grammaire d'animation pour apparaître et disparaître : pas de morceaux qui s'envolent ni de rotations.
-4. **Micro-glitchs** : une secousse brève de l'écran à chaque transition, et un léger scintillement aléatoire toutes les quelques secondes.
+4. **Micro-glitch** : une secousse très brève de l'écran à chaque transition, rien en dehors.
 5. Les rafraîchissements internes (changer de sélection, d'onglet) utilisent un mini-déchiffrage, jamais la grande transition.
 
 ## Règles de performance (non négociables)
@@ -78,6 +80,7 @@ L'interface doit rester fluide sur une machine moyenne.
 - Une seule boucle `requestAnimationFrame` partagée pour le déchiffrage du texte, et une réécriture du texte limitée à environ 20 fois par seconde.
 - Décor de fond pré-rendu une fois, animé à 30 images/s au plus.
 - Pas de filtre cathodique ni de calque plein écran par-dessus l'interface.
+- Transitions courtes : sortie ≈ 0,35 s, clavier actif dès l'apparition du nouvel écran, texte entièrement écrit en moins de 0,8 s.
 - Mesurer avant et après : aucune image au-delà de 40 ms pendant une transition.
 
 ## À éviter

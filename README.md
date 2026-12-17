@@ -22,7 +22,7 @@ Le dossier `app/ui` s'ouvre aussi dans un navigateur : sans Tauri, l'interface p
 
 ## Clavier
 
-`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo · `F11` plein écran
+`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo
 
 ## État
 

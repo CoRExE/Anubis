@@ -12,12 +12,10 @@
       {
         "label": "main",
         "title": "Anubis",
-        "width": 1440,
-        "height": 900,
-        "minWidth": 1180,
-        "minHeight": 760,
+        "width": 480,
+        "height": 290,
         "center": true,
-        "resizable": true,
+        "resizable": false,
         "decorations": false,
         "shadow": true,
         "backgroundColor": "#04060a"
@@ -29,6 +27,8 @@
   },
   "bundle": {
     "active": false,
-    "icon": ["icons/icon.png"]
+    "icon": [
+      "icons/icon.png"
+    ]
   }
 }

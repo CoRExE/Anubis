@@ -13,195 +13,171 @@
   --dim:#4f6f7c; --txt:#bfeef5; --line:rgba(25,243,255,.26);
   --mono:"Share Tech Mono","JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
   --disp:"Orbitron","Share Tech Mono",sans-serif;
+  --w:480px; --h:300px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;cursor:none;user-select:none;font-size:14px}
-#bg{position:fixed;inset:0;z-index:0}
-#stage{position:fixed;inset:0;z-index:2}
-.screen{position:absolute;inset:0;padding:64px 76px 70px;display:flex;flex-direction:column;gap:22px;text-shadow:0 0 6px rgba(25,243,255,.28)}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;cursor:none;user-select:none;font-size:13px}
+/* La fenêtre : dans Tauri elle occupe toute la fenêtre native (redimensionnée par écran) ;
+   dans un navigateur, elle est simulée par une boîte centrée de la même taille. */
+#win{position:fixed;inset:0;overflow:hidden}
+body.web{background:#010203}
+body.web #win{inset:auto;left:50%;top:50%;width:var(--w);height:var(--h);transform:translate(-50%,-50%);border:1px solid var(--line);background:var(--bg);transition:width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1)}
+#bg{position:absolute;inset:0;z-index:0}
+#stage{position:absolute;inset:0;z-index:2}
+.screen{position:absolute;inset:0;padding:28px 16px 14px;display:flex;flex-direction:column;gap:12px;text-shadow:0 0 6px rgba(25,243,255,.25)}
+#drag{position:absolute;top:0;left:0;right:0;height:24px;z-index:70;cursor:default}
+body.burst #stage{animation:burst .2s steps(3)}
+@keyframes burst{0%{transform:none}33%{transform:translate(-3px,1px)}66%{transform:translate(3px,-1px)}100%{transform:none}}
 
-#drag{position:fixed;top:0;left:0;right:0;height:30px;z-index:70;cursor:default}
-body.burst #stage{animation:burst .24s steps(3)}
-@keyframes burst{0%{transform:none}33%{transform:translate(-7px,2px) skewX(5deg)}66%{transform:translate(6px,-2px)}100%{transform:none}}
-body.micro #stage{animation:micro .1s steps(2)}
-@keyframes micro{50%{opacity:.82;transform:translateX(2px)}}
-
-/* ---------- HUD frame ---------- */
-#hud{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 1s}
+/* ---------- HUD : une ligne en haut ---------- */
+#hud{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .4s}
 body.live #hud{opacity:1}
-.cn{position:absolute;width:26px;height:26px;border:2px solid var(--cy);opacity:.7}
-.cn.tl{top:22px;left:22px;border-right:0;border-bottom:0}.cn.tr{top:22px;right:22px;border-left:0;border-bottom:0}
-.cn.bl{bottom:22px;left:22px;border-right:0;border-top:0}.cn.br{bottom:22px;right:22px;border-left:0;border-top:0}
-.hl{position:absolute;font-size:11px;letter-spacing:.25em;color:var(--dim)}
-.hl.tl{top:28px;left:60px}.hl.tl b{color:var(--cy);font-weight:normal}
-.hl.tr{top:28px;right:60px}.hl.bl{bottom:28px;left:60px}.hl.br{bottom:28px;right:60px;color:var(--cy)}
-.hl.br::before{content:"◉ ";animation:blink 1.2s steps(1) infinite}
+.hl{position:absolute;top:8px;font-size:10px;letter-spacing:.2em;color:var(--dim);white-space:nowrap}
+.hl.tl{left:16px}.hl.tl b{color:var(--cy);font-weight:normal}
+.hl.tr{right:16px}
 @keyframes blink{50%{opacity:0}}
 
 /* ---------- Panels ---------- */
-.panel{position:relative;isolation:isolate;padding:16px 18px}
+.panel{position:relative;isolation:isolate;padding:10px 12px}
 .panel>.bd{position:absolute;inset:0;z-index:-1;border:1px solid var(--line);background:linear-gradient(180deg,rgba(10,32,42,.55),rgba(4,12,18,.6));pointer-events:none}
-.panel>.bd::before,.panel>.bd::after{content:"";position:absolute;width:10px;height:10px;border:2px solid var(--cy)}
+.panel>.bd::before,.panel>.bd::after{content:"";position:absolute;width:7px;height:7px;border:2px solid var(--cy)}
 .panel>.bd::before{top:-2px;left:-2px;border-right:0;border-bottom:0}
 .panel>.bd::after{bottom:-2px;right:-2px;border-left:0;border-top:0}
-.ph{font-size:11px;letter-spacing:.28em;color:var(--cy);margin-bottom:12px;display:flex;justify-content:space-between}
-.ph::before{content:"▍";margin-right:6px}
+.ph{font-size:10px;letter-spacing:.24em;color:var(--cy);margin-bottom:8px;display:flex;justify-content:space-between;gap:10px}
+.ph::before{content:"▍";margin-right:4px}
 .ph span:last-child{color:var(--dim)}
 
-.title-bar{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
-.title-bar .t{font-family:var(--disp);font-size:22px;letter-spacing:.25em;color:#e8fdff}
+.title-bar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.title-bar .t{font-family:var(--disp);font-size:14px;letter-spacing:.2em;color:#e8fdff;white-space:nowrap}
 .title-bar .t b{color:var(--cy);font-weight:500}
 .title-bar.red{border-color:rgba(255,42,109,.4)}.title-bar.red .t b{color:var(--mg)}
-.crumb{color:var(--dim);font-size:12px;letter-spacing:.2em}
-.keys{margin-top:auto;display:flex;gap:30px;color:var(--dim);font-size:12px;letter-spacing:.15em;flex-wrap:wrap}
-kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:1px 7px;margin-right:7px;box-shadow:0 0 8px rgba(25,243,255,.5);text-shadow:none}
+.crumb{color:var(--dim);font-size:10px;letter-spacing:.16em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.keys{margin-top:auto;display:flex;gap:6px 16px;color:var(--dim);font-size:10px;letter-spacing:.12em;flex-wrap:wrap}
+kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;margin-right:5px;text-shadow:none}
 .c-ok{color:var(--gr)}.c-warn{color:var(--am)}.c-bad{color:var(--mg)}.c-dim{color:var(--dim)}.c-cy{color:var(--cy)}
-.badge{font-size:10px;letter-spacing:.15em;padding:2px 7px;border:1px solid currentColor;white-space:nowrap}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font-size:12px}
-.kv>span{color:var(--dim);letter-spacing:.15em}
+.badge{font-size:9px;letter-spacing:.12em;padding:1px 5px;border:1px solid currentColor;white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:11px}
+.kv>span{color:var(--dim);letter-spacing:.12em}
 .kv>b{font-weight:normal;color:#dffaff;text-align:right}
-.bar{height:8px;background:repeating-linear-gradient(90deg,rgba(25,243,255,.14) 0 3px,transparent 3px 5px);position:relative;margin:8px 0 4px}
-.bar>i{position:absolute;left:0;top:0;bottom:0;background:var(--cy);box-shadow:0 0 10px rgba(25,243,255,.6)}
-.split{flex:1;display:grid;grid-template-columns:1.75fr 1fr;gap:24px;min-height:0}
+.bar{height:6px;background:repeating-linear-gradient(90deg,rgba(25,243,255,.14) 0 3px,transparent 3px 5px);position:relative;margin:6px 0 3px}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:var(--cy);box-shadow:0 0 8px rgba(25,243,255,.6)}
+.split{flex:1;display:grid;grid-template-columns:1.6fr 1fr;gap:12px;min-height:0}
 .split>.panel{min-height:0;overflow:hidden}
-.split>.panel>.bd::before,.split>.panel>.bd::after{width:12px;height:12px}
 .split>.panel>.bd::before{top:0;left:0}.split>.panel>.bd::after{bottom:0;right:0}
-@media (max-width:1180px){
-  .screen{padding:58px 40px 62px}
-  .menu-body{grid-template-columns:minmax(380px,560px)}
-  .menu-body>.panel{display:none}
-  .split{grid-template-columns:1.3fr 1fr}
-  .dt-row{grid-template-columns:60px 1.4fr 80px 56px 120px;font-size:12px}
-  .dt-row>span:nth-child(5){display:none}
-  .title-bar .t{font-size:18px}
-}
 
-/* ---------- Logo ---------- */
-.logo{font-family:var(--disp);font-weight:900;letter-spacing:.2em;padding-left:.2em;color:#eafdff;position:relative;text-shadow:0 0 22px rgba(25,243,255,.65);line-height:1}
-.logo::before,.logo::after{content:attr(data-text);position:absolute;inset:0;padding-left:.2em;mix-blend-mode:screen}
-.logo::before{color:var(--mg);animation:gl1 2.6s infinite steps(1)}
-.logo::after{color:var(--cy);animation:gl2 3.3s infinite steps(1)}
-@keyframes gl1{0%{clip-path:inset(0 0 88% 0);transform:translate(-4px)}8%{clip-path:inset(42% 0 40% 0);transform:translate(5px)}12%{clip-path:inset(80% 0 5% 0);transform:translate(-2px)}16%,100%{clip-path:inset(100% 0 0 0);transform:none}}
-@keyframes gl2{0%{clip-path:inset(60% 0 20% 0);transform:translate(4px)}6%{clip-path:inset(10% 0 75% 0);transform:translate(-5px)}11%,100%{clip-path:inset(100% 0 0 0);transform:none}}
+/* ---------- Logo (sans effet permanent) ---------- */
+.logo{font-family:var(--disp);font-weight:900;letter-spacing:.2em;color:#eafdff;text-shadow:0 0 14px rgba(25,243,255,.55);line-height:1}
 
 /* ---------- Boot ---------- */
-.boot{justify-content:center}
-.boot-cols{flex:1;display:grid;grid-template-columns:1.6fr 1fr;gap:40px;min-height:0;padding-top:20px}
-.boot-log{font-size:13px;line-height:1.75;color:#9fd8e2}
+.boot{padding-top:18px}
+.boot-log{flex:1;font-size:11px;line-height:1.6;color:#9fd8e2;min-height:0;overflow:hidden}
 .boot-log .st{float:right}
-.boot-log .hd{color:var(--cy);letter-spacing:.2em;margin-bottom:10px}
-.boot-hex{font-size:11px;line-height:1.55;color:rgba(25,243,255,.35);overflow:hidden;white-space:pre;mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 80%,transparent)}
-.boot-bar .lbl{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.25em;color:var(--cy);margin-bottom:8px}
-.track{height:4px;background:rgba(25,243,255,.12)}
-.fill{height:100%;width:0;background:var(--cy);box-shadow:0 0 12px var(--cy)}
-.splash{align-items:center;justify-content:center;gap:18px}
-.splash .logo{font-size:clamp(64px,11vw,170px)}
-.kana{font-size:20px;letter-spacing:1.2em;color:var(--mg);padding-left:1.2em;text-shadow:0 0 10px rgba(255,42,109,.6)}
-.tagline{font-size:13px;letter-spacing:.5em;color:var(--dim)}
-.ready{margin-top:30px;color:var(--gr);letter-spacing:.3em;font-size:13px}
-.ready::after{content:"█";animation:blink .8s steps(1) infinite;margin-left:6px}
+.boot-log .hd{color:var(--cy);letter-spacing:.18em;margin-bottom:6px}
+.boot-bar .lbl{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;color:var(--cy);margin-bottom:5px}
+.track{height:3px;background:rgba(25,243,255,.12)}
+.fill{height:100%;width:0;background:var(--cy);box-shadow:0 0 8px var(--cy)}
 
 /* ---------- Menu ---------- */
-.menu-head{display:flex;align-items:flex-end;gap:26px}
-.menu-head .logo{font-size:44px}
-.menu-head .sub{color:var(--dim);letter-spacing:.3em;font-size:12px;padding-bottom:6px}
-.menu-body{flex:1;display:grid;grid-template-columns:minmax(380px,560px) minmax(220px,300px);justify-content:space-between;gap:44px;align-items:center;min-height:0}
-@keyframes spin{to{transform:rotate(360deg)}}
-.mi{display:grid;grid-template-columns:58px 1fr 44px;align-items:center;margin:14px 0;padding:20px 24px;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.mi .mk{font-family:var(--disp);color:var(--dim);font-size:14px}
-.mi .mt{font-family:var(--disp);font-size:clamp(22px,2.6vw,36px);letter-spacing:.22em;color:#6f97a3;transition:color .2s}
-.mi .md{font-size:12px;color:var(--dim);margin-top:7px;letter-spacing:.04em}
-.mi .arrow{color:var(--cy);opacity:0;animation:blink 1s steps(1) infinite}
-.mi.sel{transform:translateX(16px)}
-.mi.sel .mt{color:#fff;text-shadow:0 0 14px var(--cy),0 0 2px #fff}
+.menu-head{display:flex;align-items:baseline;gap:14px}
+.menu-head .logo{font-size:24px}
+.menu-head .sub{color:var(--dim);letter-spacing:.2em;font-size:10px}
+.mi{display:grid;grid-template-columns:30px 1fr 22px;align-items:center;margin:5px 0;padding:9px 12px;transition:transform .15s cubic-bezier(.2,.8,.2,1)}
+.mi .mk{font-family:var(--disp);color:var(--dim);font-size:11px}
+.mi .mt{font-family:var(--disp);font-size:17px;letter-spacing:.2em;color:#6f97a3;transition:color .15s}
+.mi .md{font-size:10.5px;color:var(--dim);margin-top:3px}
+.mi .arrow{color:var(--cy);opacity:0}
+.mi.sel{transform:translateX(6px)}
+.mi.sel .mt{color:#fff;text-shadow:0 0 10px var(--cy)}
 .mi.sel .mk,.mi.sel .arrow{color:var(--cy);opacity:1}
-.mi.sel>.bd{border-color:var(--cy);background:linear-gradient(90deg,rgba(25,243,255,.2),rgba(25,243,255,.02) 75%);box-shadow:inset 0 0 22px rgba(25,243,255,.2),0 0 18px rgba(25,243,255,.15)}
+.mi.sel>.bd{border-color:var(--cy);background:linear-gradient(90deg,rgba(25,243,255,.18),rgba(25,243,255,.02) 75%)}
 .mi:not(.sel)>.bd{border-color:rgba(25,243,255,.1);background:transparent}
 .mi:not(.sel)>.bd::before,.mi:not(.sel)>.bd::after{opacity:0}
-.mi.danger.sel .mt{text-shadow:0 0 14px var(--mg),0 0 2px #fff}
+.mi.danger.sel .mt{text-shadow:0 0 10px var(--mg)}
 .mi.danger.sel .mk,.mi.danger.sel .arrow{color:var(--mg)}
-.mi.danger.sel>.bd{border-color:var(--mg);background:linear-gradient(90deg,rgba(255,42,109,.2),transparent 75%);box-shadow:inset 0 0 22px rgba(255,42,109,.2)}
+.mi.danger.sel>.bd{border-color:var(--mg);background:linear-gradient(90deg,rgba(255,42,109,.18),transparent 75%)}
 .mi.danger.sel>.bd::before,.mi.danger.sel>.bd::after{border-color:var(--mg)}
 
 /* ---------- Disk table ---------- */
-.dt-row{display:grid;grid-template-columns:78px 1.6fr 92px 70px 120px 150px;gap:12px;padding:13px 16px;align-items:center;font-size:13px;position:relative}
-.dt-head{color:var(--dim);font-size:11px;letter-spacing:.2em;border-bottom:1px solid var(--line);padding-top:4px}
+.dt-row{display:grid;grid-template-columns:52px 1.5fr 66px 50px 96px;gap:8px;padding:6px 8px;align-items:center;font-size:11.5px;position:relative;white-space:nowrap}
+.dt-row>span{overflow:hidden;text-overflow:ellipsis}
+.dt-head{color:var(--dim);font-size:9.5px;letter-spacing:.16em;border-bottom:1px solid var(--line)}
 .dt-row.sel{background:linear-gradient(90deg,rgba(25,243,255,.17),transparent);color:#fff}
-.dt-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cy);box-shadow:0 0 10px var(--cy)}
+.dt-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cy)}
 .dt-row .id{color:var(--cy)}
-.big{font-family:var(--disp);font-size:20px;letter-spacing:.12em;color:#fff;margin-bottom:4px}
-.sep{height:1px;background:var(--line);margin:16px 0}
-.warnbox{margin-top:14px;padding:10px 12px;border:1px solid rgba(255,42,109,.5);color:var(--mg);font-size:12px;line-height:1.5;background:rgba(255,42,109,.07)}
-.okbox{margin-top:14px;padding:10px 12px;border:1px solid rgba(61,255,154,.4);color:var(--gr);font-size:12px;line-height:1.5}
+.big{font-family:var(--disp);font-size:14px;letter-spacing:.1em;color:#fff;margin-bottom:3px}
+.sub2{color:var(--dim);font-size:10.5px;letter-spacing:.12em}
+.sep{height:1px;background:var(--line);margin:9px 0}
+.warnbox{margin-top:9px;padding:6px 8px;border:1px solid rgba(255,42,109,.5);color:var(--mg);font-size:10.5px;line-height:1.45;background:rgba(255,42,109,.07)}
+.warnbox.am{color:var(--am);border-color:rgba(255,184,0,.5);background:rgba(255,184,0,.06)}
+.okbox{margin-top:9px;padding:6px 8px;border:1px solid rgba(61,255,154,.4);color:var(--gr);font-size:10.5px;line-height:1.45}
 
 /* ---------- Browser ---------- */
-.fl-row{display:grid;grid-template-columns:24px 1fr 100px 110px;gap:12px;padding:8px 14px;font-size:13px;position:relative}
+.fl-row{display:grid;grid-template-columns:16px 1fr 70px 76px;gap:8px;padding:4px 8px;font-size:11.5px;position:relative;white-space:nowrap}
+.fl-row .nm{overflow:hidden;text-overflow:ellipsis}
 .fl-row .ic{color:var(--cy)}
 .fl-row.dir .nm{color:#dffaff}
 .fl-row .sz,.fl-row .dtt{color:var(--dim);text-align:right}
 .fl-row.sel{background:linear-gradient(90deg,rgba(25,243,255,.17),transparent);color:#fff}
-.fl-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cy);box-shadow:0 0 10px var(--cy)}
-.hex{font-size:11.5px;line-height:1.7;color:#7fb9c4;white-space:pre}
+.fl-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cy)}
+.hex{font-size:10.5px;line-height:1.55;color:#7fb9c4;white-space:pre}
 .hex .o{color:var(--dim)}.hex .a{color:var(--am)}
-.empty{color:var(--dim);padding:20px 14px;letter-spacing:.2em}
+.empty{color:var(--dim);padding:12px 8px;letter-spacing:.2em}
 
 /* ---------- Legit / Wipe ---------- */
-.gridbox{min-height:0}
-.gridbox canvas{position:absolute;inset:44px 18px 18px 18px;width:calc(100% - 36px);height:calc(100% - 62px)}
-.phase{font-family:var(--disp);font-size:13px;letter-spacing:.2em;color:var(--cy);margin-bottom:16px;min-height:1.2em}
-.result{padding:18px 22px;font-size:13px;line-height:1.6}
-.result .rt{font-family:var(--disp);font-size:24px;letter-spacing:.18em;margin-bottom:6px}
+.gridbox canvas{position:absolute;inset:30px 12px 12px 12px;width:calc(100% - 24px);height:calc(100% - 42px)}
+.phase{font-family:var(--disp);font-size:11px;letter-spacing:.16em;color:var(--cy);margin-bottom:9px;min-height:1.2em}
+.result{padding:9px 12px;font-size:11px;line-height:1.5}
+.result .rt{font-family:var(--disp);font-size:15px;letter-spacing:.16em;margin-bottom:3px}
 .result.bad{color:var(--mg)}.result.bad>.bd{border-color:var(--mg);background:rgba(255,42,109,.08)}.result.bad>.bd::before,.result.bad>.bd::after{border-color:var(--mg)}
 .result.good{color:var(--gr)}.result.good>.bd{border-color:var(--gr);background:rgba(61,255,154,.06)}.result.good>.bd::before,.result.good>.bd::after{border-color:var(--gr)}
-.legend{display:flex;gap:18px;font-size:11px;color:var(--dim);letter-spacing:.12em;margin-top:14px;flex-wrap:wrap}
-.legend i{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px}
-.minilog{font-size:11.5px;line-height:1.7;color:#7fb9c4;margin-top:16px;height:9em;overflow:hidden}
+.legend{display:flex;gap:5px 12px;font-size:9.5px;color:var(--dim);letter-spacing:.1em;margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:8px;height:8px;margin-right:5px;vertical-align:-1px}
+.minilog{font-size:10px;line-height:1.6;color:#7fb9c4;margin-top:10px;height:8em;overflow:hidden}
 
 /* ---------- Clean ---------- */
-.cards{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:stretch;padding:6px 0;min-height:0}
-.card{padding:30px 32px;display:flex;flex-direction:column;gap:16px;transition:transform .2s}
-.card .ck{font-size:11px;letter-spacing:.3em;color:var(--dim)}
-.card .ct{font-family:var(--disp);font-size:clamp(24px,2.6vw,34px);letter-spacing:.2em;color:#6f97a3}
-.card .cs{font-size:12px;letter-spacing:.25em;color:var(--cy)}
-.card .cd{font-size:13px;line-height:1.65;color:#9fc8d1;max-width:46ch}
+.cards{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+.card{padding:14px 16px;display:flex;flex-direction:column;gap:8px;transition:transform .15s}
+.card .ck{font-size:9.5px;letter-spacing:.26em;color:var(--dim)}
+.card .ct{font-family:var(--disp);font-size:19px;letter-spacing:.18em;color:#6f97a3}
+.card .cs{font-size:10px;letter-spacing:.2em;color:var(--cy)}
+.card .cd{font-size:11px;line-height:1.55;color:#9fc8d1}
 .card .kv{margin-top:auto}
 .card:not(.sel)>.bd{border-color:rgba(25,243,255,.1)}
-.card.sel{transform:translateY(-6px)}
-.card.sel .ct{color:#fff;text-shadow:0 0 14px var(--cy)}
-.card.sel>.bd{border-color:var(--cy);box-shadow:inset 0 0 30px rgba(25,243,255,.15),0 0 24px rgba(25,243,255,.12)}
+.card.sel{transform:translateY(-3px)}
+.card.sel .ct{color:#fff;text-shadow:0 0 10px var(--cy)}
+.card.sel>.bd{border-color:var(--cy)}
 .card.red .cs{color:var(--mg)}
-.card.red.sel .ct{text-shadow:0 0 14px var(--mg)}
-.card.red.sel>.bd{border-color:var(--mg);box-shadow:inset 0 0 30px rgba(255,42,109,.15)}
+.card.red.sel .ct{text-shadow:0 0 10px var(--mg)}
+.card.red.sel>.bd{border-color:var(--mg)}
 .card.red>.bd::before,.card.red>.bd::after{border-color:var(--mg)}
 .card.locked .ct,.card.locked .cd{opacity:.4}
-.card.locked>.bd{background:repeating-linear-gradient(45deg,rgba(255,42,109,.08) 0 10px,transparent 10px 22px)}
-.lock{color:var(--mg);font-size:12px;letter-spacing:.12em;line-height:1.6;border:1px solid rgba(255,42,109,.5);padding:10px 12px}
-.confirm{max-width:860px;margin:auto;width:100%;padding:30px 34px}
-.confirm .big{font-size:24px}
-.inp{display:inline-block;min-width:240px;border-bottom:2px solid var(--mg);padding:4px 6px;color:#fff;font-size:20px;letter-spacing:.15em}
+.card.locked>.bd{background:repeating-linear-gradient(45deg,rgba(255,42,109,.08) 0 8px,transparent 8px 18px)}
+.lock{color:var(--mg);font-size:10.5px;letter-spacing:.08em;line-height:1.5;border:1px solid rgba(255,42,109,.5);padding:7px 9px}
+.confirm{flex:1;padding:14px 16px;font-size:11.5px;line-height:1.5}
+.confirm .big{font-size:16px}
+.inp{display:inline-block;min-width:150px;border-bottom:2px solid var(--mg);padding:2px 4px;color:#fff;font-size:15px;letter-spacing:.15em}
 .caret{animation:blink .8s steps(1) infinite;color:var(--mg)}
 
 /* ---------- Toast / power off ---------- */
-#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:40;padding:10px 20px;border:1px solid var(--am);color:var(--am);background:rgba(20,12,0,.88);letter-spacing:.12em;font-size:13px;display:none}
-#toast.bad{border-color:var(--mg);color:var(--mg);background:rgba(30,0,10,.88)}
-body.off #stage,body.off #hud,body.off #bg{animation:off .7s forwards cubic-bezier(.7,0,.3,1)}
-@keyframes off{0%{transform:none}55%{transform:scale(1,.004);filter:brightness(3)}100%{transform:scale(0,.004);filter:brightness(6);opacity:0}}
-#offmsg{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;color:var(--dim);letter-spacing:.4em;font-size:12px}
+#toast{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:40;padding:6px 12px;border:1px solid var(--am);color:var(--am);background:rgba(20,12,0,.92);letter-spacing:.1em;font-size:10.5px;display:none;max-width:calc(100% - 32px);text-align:center}
+#toast.bad{border-color:var(--mg);color:var(--mg);background:rgba(30,0,10,.92)}
+body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bezier(.7,0,.3,1)}
+@keyframes off{0%{transform:none}55%{transform:scale(1,.004)}100%{transform:scale(0,.004);opacity:0}}
+#offmsg{position:absolute;inset:0;z-index:55;display:none;align-items:center;justify-content:center;color:var(--dim);letter-spacing:.3em;font-size:11px}
 </style>
 </head>
 <body>
+<div id="win">
 <canvas id="bg"></canvas>
 <div id="hud">
-  <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
-  <div class="hl tl">ANUBIS<b>://</b>SYS · SESSION A7F3-09</div>
+  <div class="hl tl">ANUBIS<b>://</b> <span id="hudstat">SONDAGE…</span></div>
   <div class="hl tr" id="clock"></div>
-  <div class="hl bl">BUILD 0.1.0 · RUST CORE · F11 PLEIN ÉCRAN</div>
-  <div class="hl br" id="hudstat">SONDAGE…</div>
 </div>
 <div id="stage"></div>
 <div id="toast"></div>
 <div id="offmsg">[ ⏎ ] REDÉMARRER ANUBIS</div>
 <div id="drag" data-tauri-drag-region></div>
+</div>
 
 <script>
 /* =====================================================================
@@ -242,6 +218,7 @@ const state={menuSel:0,diskSel:1,cleanSel:1};
 
 /* ---------------- Système hôte (pont Tauri) ---------------- */
 const TAURI=window.__TAURI__;
+if(!TAURI)document.body.classList.add('web');   // navigateur : fenêtre simulée
 let DISKS=DEMO_DISKS,REAL_DISKS=null,HOST=null,mode='demo';
 const fmtBytes=b=>{const u=['B','KB','MB','GB','TB','PB'];let i=0;while(b>=1000&&i<u.length-1){b/=1000;i++}return (i?b.toFixed(b<10?2:b<100?1:0):b)+' '+u[i]};
 const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
@@ -259,7 +236,7 @@ function setMode(m){
   mode=(m==='real'&&REAL_DISKS&&REAL_DISKS.length)?'real':'demo';
   DISKS=mode==='real'?REAL_DISKS:DEMO_DISKS;
   state.diskSel=Math.min(state.diskSel,DISKS.length-1);
-  $('#hudstat').textContent=`${DISKS.length} VOLUME${DISKS.length>1?'S':''} EN LIGNE · ${mode==='real'?'SYSTÈME RÉEL':'MODE DÉMO'}`;
+  $('#hudstat').textContent=`${DISKS.length} VOLUME${DISKS.length>1?'S':''} · ${mode==='real'?'SYSTÈME RÉEL':'DÉMO'}`;
 }
 const sysIds=()=>DISKS.filter(d=>d.sys).map(d=>d.id).join(', ')||'aucun';
 const realOnly=msg=>{toast(msg);return true};
@@ -315,13 +292,11 @@ const BD_CLOSE=[...BD_OPEN].reverse();
 async function assemble(root){
   const nodes=textNodes(root),finals=nodes.map(n=>n.nodeValue);
   nodes.forEach(n=>n.nodeValue=blank(n.nodeValue));
-  root.querySelectorAll('.bd').forEach((b,i)=>b.animate(BD_OPEN,{duration:520,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
-  root.querySelectorAll('.pop').forEach((p,i)=>p.animate([{opacity:0},{opacity:.7,offset:.2},{opacity:.1,offset:.35},{opacity:1}],{duration:700,delay:200+i*80,fill:'backwards'}));
-  root.querySelectorAll('[data-ns]').forEach(p=>p.animate([
-    {opacity:0,transform:'scale(1.4,.02)'},{opacity:1,transform:'scale(1,.02)',offset:.3},
-    {transform:'scale(1,1.15) skewX(-12deg)',offset:.6},{transform:'none',opacity:1}],{duration:650,delay:100,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
-  const order=textOrder(nodes),st=Math.min(26,900/Math.max(1,order.length));
-  await Promise.all(order.map((i,k)=>scrambleNode(nodes[i],finals[i],140+k*st,Math.max(180,Math.min(650,finals[i].length*14)))));
+  root.querySelectorAll('.bd').forEach((b,i)=>b.animate(BD_OPEN,{duration:300,delay:i*30,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+  root.querySelectorAll('.pop').forEach((p,i)=>p.animate([{opacity:0},{opacity:.7,offset:.3},{opacity:.2,offset:.45},{opacity:1}],{duration:380,delay:120+i*40,fill:'backwards'}));
+  root.querySelectorAll('[data-ns]').forEach(p=>p.animate([{opacity:0,transform:'scale(1.3,.02)'},{opacity:1,transform:'scale(1,.02)',offset:.4},{transform:'none',opacity:1}],{duration:320,delay:60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+  const order=textOrder(nodes),st=Math.min(12,360/Math.max(1,order.length));
+  await Promise.all(order.map((i,k)=>scrambleNode(nodes[i],finals[i],60+k*st,Math.max(120,Math.min(300,finals[i].length*7)))));
 }
 /* Sortie = assemblage rembobiné : le texte s'efface en se brouillant, de bas en
    haut et de droite à gauche, puis les cadres se replient en ligne puis en point. */
@@ -332,14 +307,14 @@ function textOrder(nodes){
 async function disassemble(root){
   burst();
   const nodes=textNodes(root).filter(n=>n.nodeValue.trim()),order=textOrder(nodes).reverse();
-  const st=Math.min(14,380/Math.max(1,order.length));
+  const st=Math.min(6,150/Math.max(1,order.length));
   const text=Promise.all(order.map((i,k)=>{const f=nodes[i].nodeValue;
-    return scrambleNode(nodes[i],f,k*st,Math.max(120,Math.min(320,f.length*8)),true)}));
+    return scrambleNode(nodes[i],f,k*st,Math.max(80,Math.min(170,f.length*5)),true)}));
   const bds=[...root.querySelectorAll('.bd')].reverse();
-  bds.forEach((b,i)=>b.animate(BD_CLOSE,{duration:380,delay:180+i*40,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
-  root.querySelectorAll('.pop').forEach((p,i)=>p.animate([{opacity:1},{opacity:.15,offset:.3},{opacity:.7,offset:.45},{opacity:0}],{duration:360,delay:100+i*40,fill:'forwards'}));
-  root.querySelectorAll('[data-ns]').forEach(p=>p.animate([{transform:'none',opacity:1},{transform:'scale(1,.02)',opacity:1,offset:.6},{transform:'scale(1.4,.02)',opacity:0}],{duration:420,delay:120,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
-  await Promise.all([text,sleep(Math.min(900,180+bds.length*40+380))]);
+  bds.forEach((b,i)=>b.animate(BD_CLOSE,{duration:200,delay:70+i*15,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
+  root.querySelectorAll('.pop').forEach(p=>p.animate([{opacity:1},{opacity:.2,offset:.4},{opacity:0}],{duration:200,fill:'forwards'}));
+  root.querySelectorAll('[data-ns]').forEach(p=>p.animate([{transform:'none',opacity:1},{transform:'scale(1,.02)',opacity:0}],{duration:200,delay:40,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'}));
+  await Promise.all([text,sleep(Math.min(360,70+bds.length*15+200))]);
 }
 function burst(){
   document.body.classList.remove('burst');void document.body.offsetWidth;document.body.classList.add('burst');
@@ -348,25 +323,45 @@ function burst(){
 
 /* ---------------- Screen manager ---------------- */
 let cur=null,busy=false,queued=null;
+/* Taille de la fenêtre pour chaque écran (px logiques) : la plus petite qui affiche
+   l'écran confortablement. La fenêtre s'agrandit pour le travail sur disque. */
+const tableH=()=>Math.min(640,Math.max(350,230+DISKS.length*27));
+const SIZES=new Map([
+  [Boot,[480,290]],[Menu,[440,290]],[Shutdown,[460,230]],
+  [Explorer,()=>[860,tableH()]],[CleanPick,()=>[860,tableH()]],
+  [Browser,[820,440]],[Legit,[820,500]],
+  [CleanMode,[700,400]],[CleanConfirm,[580,380]],[Wipe,[940,560]],
+]);
+let curSize=null;
+async function fit(make){
+  let sz=SIZES.get(make)||[640,420];if(typeof sz==='function')sz=sz();
+  const [w,hh]=sz;if(curSize&&curSize[0]===w&&curSize[1]===hh)return;curSize=sz;
+  document.documentElement.style.setProperty('--w',w+'px');document.documentElement.style.setProperty('--h',hh+'px');
+  if(!TAURI)return sleep(curSize?200:0);
+  try{
+    const win=TAURI.window.getCurrentWindow(),dpi=TAURI.dpi||TAURI.window;
+    const [pos,old,sf]=await Promise.all([win.outerPosition(),win.outerSize(),win.scaleFactor()]);
+    // On garde le centre de la fenêtre au même endroit.
+    const cx=pos.x+old.width/2,cy=pos.y+old.height/2;
+    await win.setSize(new dpi.LogicalSize(w,hh));
+    await win.setPosition(new dpi.PhysicalPosition(Math.round(cx-w*sf/2),Math.max(0,Math.round(cy-hh*sf/2))));
+  }catch(err){console.error('[anubis] redimensionnement impossible',err)}
+}
 async function go(make,arg){
   if(busy)return;busy=true;
   if(cur){cur.alive=false;cur.leave&&cur.leave();await disassemble(cur.el);cur.el.remove()}
+  await fit(make);
   const s=make(arg);s.alive=true;cur=s;
   stage.appendChild(s.el);decorate(s.el);
   assemble(s.el);
-  await sleep(450); // le clavier redevient actif avant la fin du déchiffrage
+  await sleep(60); // le clavier répond presque tout de suite ; le texte finit de s'écrire en fond
   busy=false;s.ready&&s.ready();
   if(queued){const q=queued;queued=null;s.key&&s.key(q)}
 }
 document.addEventListener('contextmenu',e=>e.preventDefault());
-async function toggleFullscreen(){
-  if(TAURI){const w=TAURI.window.getCurrentWindow();await w.setFullscreen(!(await w.isFullscreen()))}
-  else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();
-}
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   e.preventDefault();
-  if(e.key==='F11'){toggleFullscreen();return}
   if(document.body.classList.contains('off')){if(e.key==='Enter')location.reload();return}
   // Pendant une transition, seules les flèches sont mémorisées (jamais ⏎ : pas de validation à l'aveugle).
   if(busy){if(e.key.startsWith('Arrow'))queued=e;return}
@@ -384,56 +379,43 @@ const keys=list=>`<div class="keys">${list.map(([k,l])=>`<span><kbd>${k}</kbd>${
 (()=>{const c=$('#bg'),g=c.getContext('2d');let W,H;
   // La grille de points est statique : dessinée une fois hors écran, puis recopiée.
   const grid=document.createElement('canvas'),gg=grid.getContext('2d'),S=32;
-  function rs(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
+  function rs(){const d=Math.min(2,devicePixelRatio||1),wn=$('#win');W=wn.clientWidth;H=wn.clientHeight;
     for(const [cv,cx] of [[c,g],[grid,gg]]){cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
     gg.fillStyle='rgba(25,243,255,.08)';for(let x=S/2;x<W;x+=S)for(let y=S/2;y<H;y+=S)gg.fillRect(x,y,1,1)}
-  rs();addEventListener('resize',rs);const lit=[],pk=[];let last=0;
+  rs();new ResizeObserver(rs).observe($('#win'));const lit=[],pk=[];let last=0;
   (function f(now){requestAnimationFrame(f);
     if(now-last<33)return;last=now;          // 30 images/s suffisent pour ce décor
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(grid,0,0);
     const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);
-    if(Math.random()<.6)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
+    if(Math.random()<.3)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
     for(let i=lit.length-1;i>=0;i--){const p=lit[i];p.l-=.028;if(p.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${p.l*.55})`;g.fillRect(p.x-1,p.y-1,3,3)}
-    if(Math.random()<.05)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(60,240)});
+    if(Math.random()<.02)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(40,140)});
     for(let i=pk.length-1;i>=0;i--){const p=pk[i];p.x+=p.v;if(p.x-p.len>W){pk.splice(i,1);continue}
       const gr=g.createLinearGradient(p.x-p.len,0,p.x,0);gr.addColorStop(0,'rgba(25,243,255,0)');gr.addColorStop(1,'rgba(25,243,255,.4)');g.fillStyle=gr;g.fillRect(p.x-p.len,p.y,p.len,1)}
   })(0);
   const pad=n=>String(n).padStart(2,'0');
-  setInterval(()=>{const d=new Date();$('#clock').textContent=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} · ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`},250);
-  (function m(){setTimeout(()=>{if(!busy){document.body.classList.add('micro');setTimeout(()=>document.body.classList.remove('micro'),110)}m()},rnd(3500,9000))})();
+  setInterval(()=>{const d=new Date();$('#clock').textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`},500);
 })();
 
 /* =================================================================== BOOT */
 const BOOT_LINES=[
- ['[init] allocation tampons alignés 4096 o','OK','c-ok'],
- ['[core] anubis-core','OK','c-ok'],
- ['[core] backend direct-io (rdisk / O_DIRECT)','OK','c-ok'],
- ['[lgit] anubis-legit · moteur spot-check','OK','c-ok'],
- ['[fs  ] pilote apfs','OK','c-ok'],
- ['[fs  ] pilote ntfs','OK','c-ok'],
- ['[fs  ] pilote ext4','OK','c-ok'],
- ['[fs  ] pilote exfat / fat32','OK','c-ok'],
+  ['[core] anubis-core','OK','c-ok'],
+ ['[core] backend direct-io','OK','c-ok'],
+ ['[lgit] anubis-legit','OK','c-ok'],
+    ['[fs  ] pilotes apfs · ntfs · ext4 · exfat','OK','c-ok'],
  ['[fs  ] pilote hfs+','EXPÉRIMENTAL','c-warn'],
- ['[cln ] anubis-clean · moteur d\'effacement','OK','c-ok'],
+ ['[cln ] anubis-clean','OK','c-ok'],
  ['[sec ] verrou disque système → disk0','ARMÉ','c-bad'],
  ['[priv] accès bloc brut','ACCORDÉ','c-ok'],
  ['[scan] sondage des périphériques','4 VOLUMES','c-cy'],
 ];
 function Boot(){
   const el=h(`<div class="screen boot">
-    <div class="boot-cols">
-      <div class="boot-log"><div class="hd">ANUBIS BOOTSTRAP v0.1.0 — INITIALISATION</div><div id="blog"></div></div>
-      <div class="boot-hex" id="bhex" data-ns></div>
-    </div>
-    <div class="boot-bar"><div class="lbl"><span>CHARGEMENT DES DÉPENDANCES</span><span id="bpct">000 %</span></div><div class="track"><div class="fill" id="bfill"></div></div></div>
+    <div class="boot-log"><div class="hd">ANUBIS v0.1.0 — INITIALISATION</div><div id="blog"></div></div>
+    <div class="boot-bar"><div class="lbl"><span>CHARGEMENT</span><span id="bpct">000 %</span></div><div class="track"><div class="fill" id="bfill"></div></div></div>
   </div>`);
   const s={el};
-  let hexT;
   s.ready=async()=>{
-    const hex=$('#bhex',el);let addr=0x7f3a0000;
-    hexT=setInterval(()=>{let l=(addr+=16).toString(16).toUpperCase().padStart(8,'0')+'  ';
-      for(let i=0;i<16;i++)l+=(Math.random()*256|0).toString(16).toUpperCase().padStart(2,'0')+' ';
-      hex.textContent=(hex.textContent+l+'\n').split('\n').slice(-60).join('\n')},28);
     const log=$('#blog',el),pct=$('#bpct',el),fill=$('#bfill',el);
     for(let i=0;i<BOOT_LINES.length;i++){
       if(!s.alive)return;
@@ -441,28 +423,15 @@ function Boot(){
       if(t.startsWith('[sec')){await probe;setMode(mode);t=`[sec ] verrou disque système → ${sysIds()}`}
       if(t.startsWith('[priv')&&HOST&&!HOST.privileged){st='NON ROOT';c='c-warn'}
       if(t.startsWith('[scan')){st=`${DISKS.length} VOLUME${DISKS.length>1?'S':''}`}
-      const line=h(`<div>${t} <span class="c-dim">${'.'.repeat(Math.max(3,48-t.length))}</span><span class="st ${c}">${st}</span></div>`);
-      log.appendChild(line);scrambleAll(line,0,0,160);
+      const line=h(`<div>${t} <span class="c-dim">${'.'.repeat(Math.max(3,44-t.length))}</span><span class="st ${c}">${st}</span></div>`);
+      log.appendChild(line);scrambleAll(line,0,0,90);
       const p=Math.round((i+1)/BOOT_LINES.length*100);
-      fill.style.transition='width .18s';fill.style.width=p+'%';pct.textContent=String(p).padStart(3,'0')+' %';
-      await sleep(rnd(90,230));
+      fill.style.transition='width .1s';fill.style.width=p+'%';pct.textContent=String(p).padStart(3,'0')+' %';
+      await sleep(rnd(30,70));
     }
-    await sleep(350);if(s.alive)go(Splash);
+    await sleep(180);if(s.alive)go(Menu);
   };
-  s.leave=()=>clearInterval(hexT);
   s.key=e=>{if(['Enter',' ','Escape'].includes(e.key))go(Menu)};
-  return s;
-}
-function Splash(){
-  const el=h(`<div class="screen splash">
-    <div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div>
-    <div class="kana" data-ns>アヌビス</div>
-    <div class="tagline">INTÉGRITÉ · EXPLORATION · EFFACEMENT</div>
-    <div class="ready">&gt; SYSTÈME OPÉRATIONNEL</div>
-  </div>`);
-  const s={el};
-  s.ready=async()=>{burst();await sleep(1500);if(s.alive)go(Menu)};
-  s.key=e=>{if(e.key==='Enter'||e.key===' ')go(Menu)};
   return s;
 }
 
@@ -470,32 +439,14 @@ function Splash(){
 function Menu(){
   document.body.classList.add('live');
   const items=[
-    {k:'01',t:'EXPLORER',d:'Parcourir n\'importe quel volume — APFS · NTFS · ext4 · exFAT · HFS+',go:()=>go(Explorer)},
-    {k:'02',t:'NETTOYER',d:'Effacement sécurisé de l\'espace libre ou remise à zéro complète',go:()=>go(CleanPick)},
-    {k:'03',t:'QUITTER',d:'Démonter les volumes et fermer la session',go:()=>go(Shutdown),danger:1},
+    {k:'01',t:'EXPLORER',d:'Lire n\'importe quel volume · APFS · NTFS · ext4 · exFAT',go:()=>go(Explorer)},
+    {k:'02',t:'NETTOYER',d:'Espace libre ou remise à zéro complète',go:()=>go(CleanPick)},
+    {k:'03',t:'QUITTER',d:'Démonter les volumes et fermer',go:()=>go(Shutdown),danger:1},
   ];
   const el=h(`<div class="screen menu">
-    <div class="menu-head"><div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div><div class="sub">// TERMINAL D'INTERVENTION DISQUE</div></div>
-    <div class="menu-body">
-      <div class="menu-list">${items.map((it,i)=>`<div class="mi panel${it.danger?' danger':''}" data-i="${i}"><span class="mk">${it.k}</span><div><div class="mt">${it.t}</div><div class="md">${it.d}</div></div><span class="arrow">▸▸</span></div>`).join('')}</div>
-      <div class="panel">
-        <div class="ph"><span>TÉLÉMÉTRIE</span><span>LIVE</span></div>
-        <div class="kv">
-          <span>HÔTE</span><b>${HOST?`${OSNAME[HOST.os]||HOST.os} ${HOST.osVersion} · ${HOST.arch}`:'macOS 27.2 · arm64'}</b>
-          <span>PRIVILÈGES</span>${!HOST||HOST.privileged?'<b class="c-ok">ROOT</b>':'<b class="c-warn">UTILISATEUR</b>'}
-          <span>VOLUMES</span><b>${DISKS.length} détecté${DISKS.length>1?'s':''}</b>
-          <span>SYSTÈME</span><b class="c-bad">${sysIds()} · verrouillé</b>
-          <span>PILOTES FS</span><b>6 chargés</b>
-          <span>NON VÉRIFIÉS</span><b class="c-warn">${DISKS.filter(d=>d.legit==='unk').length}</b>
-        </div>
-        <div class="sep"></div>
-        <div class="ph"><span>DERNIER ÉVÉNEMENT</span><span></span></div>
-        <div style="font-size:12px;line-height:1.6;color:#9fc8d1">${mode==='real'
-          ?'Système réel : disques sondés par anubis-legit. Exploration et effacement réels pas encore branchés.'
-          :'disk4 branché sur USB 2.0 — capacité annoncée 2.00 TB, vérification recommandée.'}</div>
-      </div>
-    </div>
-    ${keys([['↑↓','NAVIGUER'],['⏎','SÉLECTIONNER'],['1-3','ACCÈS DIRECT'],...(REAL_DISKS&&REAL_DISKS.length?[['D',mode==='real'?'MODE DÉMO':'SYSTÈME RÉEL']]:[])])}
+    <div class="menu-head"><div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div><div class="sub">// INTERVENTION DISQUE</div></div>
+    <div class="menu-list">${items.map((it,i)=>`<div class="mi panel${it.danger?' danger':''}" data-i="${i}"><span class="mk">${it.k}</span><div><div class="mt">${it.t}</div><div class="md">${it.d}</div></div><span class="arrow">▸</span></div>`).join('')}</div>
+    ${keys([['↑↓','NAVIGUER'],['⏎','SÉLECTIONNER'],['1-3','DIRECT'],...(REAL_DISKS&&REAL_DISKS.length?[['D',mode==='real'?'DÉMO':'RÉEL']]:[])])}
   </div>`);
   const rows=[...el.querySelectorAll('.mi')];let sel=state.menuSel,locked=false;
   const paint=()=>rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));paint();
@@ -512,20 +463,20 @@ function Menu(){
 
 /* =================================================================== DISK TABLE (shared) */
 function diskTable(){
-  return `<div class="dt-row dt-head"><span>VOLUME</span><span>MODÈLE</span><span>CAPACITÉ</span><span>FS</span><span>BUS</span><span>INTÉGRITÉ</span></div>`+
-   DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}</span><span>${d.size}</span><span>${d.fs}</span><span class="c-dim">${d.bus}</span><span><span class="badge ${LEGIT[d.legit][1]}">${LEGIT[d.legit][0]}</span></span></div>`).join('');
+  return `<div class="dt-row dt-head"><span>VOLUME</span><span>MODÈLE</span><span>CAPACITÉ</span><span>FS</span><span>INTÉGRITÉ</span></div>`+
+   DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}</span><span>${d.size}</span><span>${d.fs}</span><span><span class="badge ${LEGIT[d.legit][1]}">${LEGIT[d.legit][0]}</span></span></div>`).join('');
 }
-function usage(d){if(d.used==null)return `<div class="ph"><span>OCCUPATION</span><span>—</span></div><div class="c-dim" style="font-size:12px;letter-spacing:.12em">ANALYSE DU SYSTÈME DE FICHIERS REQUISE</div>`;return `<div class="ph"><span>OCCUPATION</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>LIBRE</span><b>${d.free}</b></div>`}
+function usage(d){if(d.used==null)return `<div class="ph"><span>OCCUPATION</span><span>—</span></div><div class="sub2">ANALYSE DU SYSTÈME DE FICHIERS REQUISE</div>`;return `<div class="ph"><span>OCCUPATION</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>LIBRE</span><b>${d.free}</b></div>`}
 function detailExplore(d){
   return `<div class="ph"><span>DÉTAIL DU VOLUME</span><span>${d.id}</span></div>
-   <div class="big">${d.name}</div><div class="c-dim" style="font-size:12px;letter-spacing:.15em">${d.size} · ${d.fs} · ${d.bus}</div>
+   <div class="big">${d.name}</div><div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
    <div class="sep"></div>${usage(d)}<div class="sep"></div>
    <div class="ph"><span>PRISE EN CHARGE</span><span></span></div>
    <div class="kv"><span>macOS</span><b class="${HOSTC[d.host[0]]}">${d.host[1]}</b><span>ANUBIS</span><b class="c-ok">${d.anubis}</b></div>
    ${d.sys?`<div class="warnbox">⚠ DISQUE SYSTÈME — Anubis s'exécute depuis ce volume. Vérification d'authenticité et remise à zéro désactivées.</div>`:
      d.legit==='fake'?`<div class="warnbox">⚠ CE VOLUME MENT SUR SA CAPACITÉ — réelle ≈ ${d.real}. Toute donnée écrite au-delà sera corrompue.</div>`:
      d.legit==='ok'?`<div class="okbox">✓ Authenticité confirmée par anubis-legit.</div>`:
-     `<div class="warnbox" style="color:var(--am);border-color:rgba(255,184,0,.5);background:rgba(255,184,0,.06)">◈ Authenticité non vérifiée — appuyez sur [V] pour lancer anubis-legit.</div>`}`;
+     `<div class="warnbox am">◈ Authenticité non vérifiée — appuyez sur [V] pour lancer anubis-legit.</div>`}`;
 }
 function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
   const el=h(`<div class="screen">
@@ -545,7 +496,7 @@ function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
 }
 function Explorer(){
   return tableScreen({title:'<b>EXPLORER</b> // SÉLECTION DU VOLUME',crumb:'ANUBIS ▸ EXPLORER',detail:detailExplore,
-    keyList:[['↑↓','VOLUME'],['⏎','OUVRIR'],['V','VÉRIFIER L\'AUTHENTICITÉ'],['ESC','RETOUR']],
+    keyList:[['↑↓','VOLUME'],['⏎','OUVRIR'],['V','VÉRIFIER'],['ESC','RETOUR']],
     onEnter:d=>d.live?realOnly('EXPLORATION RÉELLE — PILOTES ANUBIS-FS EN DÉVELOPPEMENT · [D] AU MENU POUR LA DÉMO'):go(Browser,d),back:Menu,
     onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast('⛔ VÉRIFICATION INTERDITE SUR LE DISQUE SYSTÈME',1);shake($('#det'))}
       else if(d.live)realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');else go(Legit,d)}}});
@@ -560,9 +511,9 @@ function hexPreview(name){
   let bytes=[];
   if(['md','pub','csv'].includes(ext)){const t=ext==='md'?'# Notes\n\n- racheter un SSD\n- tester la clé USB du marché avec Anubis\n- ':ext==='csv'?'device,announced,real,points\nultra_flash,2000,31.9,1024\n':'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK user@host';bytes=[...t].map(c=>c.charCodeAt(0)&255)}
   else bytes=(magic||[]).slice();
-  while(bytes.length<128)bytes.push(R());
+  while(bytes.length<64)bytes.push(R());
   let out='';
-  for(let o=0;o<128;o+=16){const row=bytes.slice(o,o+16);
+  for(let o=0;o<64;o+=8){const row=bytes.slice(o,o+8);
     out+=`<span class="o">${o.toString(16).padStart(8,'0')}</span>  ${row.map((b,i)=>{const s=b.toString(16).toUpperCase().padStart(2,'0');return (o+i)<(magic?magic.length:0)?`<span class="a">${s}</span>`:s}).join(' ')}  ${row.map(b=>b>31&&b<127?String.fromCharCode(b).replace('<','‹').replace('&','·'):'.').join('')}\n`}
   return out;
 }
@@ -571,7 +522,7 @@ function Browser(d){
   const el=h(`<div class="screen">
     <div class="title-bar"><div class="t"><b>${d.id}s1</b> <span id="path"></span></div><div class="crumb">${d.fs.toUpperCase()} · ${d.sys?'NATIF':'PILOTE ANUBIS'} · LECTURE SEULE</div></div>
     <div class="split"><div class="panel" id="list"></div><div class="panel" id="prev"></div></div>
-    ${keys([['↑↓','NAVIGUER'],['⏎','OUVRIR'],['⌫','PARENT'],['C','COPIER VERS L\'HÔTE'],['ESC','VOLUMES']])}
+    ${keys([['↑↓','NAVIGUER'],['⏎','OUVRIR'],['⌫','PARENT'],['C','COPIER'],['ESC','VOLUMES']])}
   </div>`);
   const list=$('#list',el),prev=$('#prev',el),pth=$('#path',el);let sel=0,entries=[];
   const load=()=>{entries=(d.sys&&path==='/')?SYSROOT:(TREE[path]||[]);sel=Math.min(sel,Math.max(0,entries.length-1))};
@@ -588,7 +539,7 @@ function Browser(d){
     prev.innerHTML=`<div class="ph"><span>APERÇU</span><span>${f.d?'DOSSIER':'FICHIER'}</span></div>
       <div class="big" style="word-break:break-all">${f.n}</div>
       <div class="kv" style="margin:12px 0"><span>CHEMIN</span><b>${full}</b><span>TAILLE</span><b>${f.d?((TREE[full]||[]).length+' éléments'):f.s}</b><span>MODIFIÉ</span><b>${f.t||'2026-07-02'}</b><span>INODE</span><b>0x${(hash(full)&0xffffff).toString(16).toUpperCase()}</b>${path==='/.Trash-1000'?'<span>ÉTAT</span><b class="c-warn">dans la corbeille</b>':''}</div>
-      <div class="sep"></div>${f.d?'<div class="c-dim" style="font-size:12px;letter-spacing:.15em">⏎ pour entrer dans le dossier</div>':`<div class="ph"><span>HEX · 128 PREMIERS OCTETS</span><span></span></div><div class="hex">${hexPreview(f.n)}</div>`}`;
+      <div class="sep"></div>${f.d?'<div class="c-dim" style="font-size:12px;letter-spacing:.15em">⏎ pour entrer dans le dossier</div>':`<div class="ph"><span>HEX · 64 PREMIERS OCTETS</span><span></span></div><div class="hex">${hexPreview(f.n)}</div>`}`;
     decorate(prev);if(anim)scrambleAll(prev,0,5,150);
   };
   load();renderList(false);
@@ -607,13 +558,13 @@ function Browser(d){
 function Legit(arg){
   // arg = disque, ou {d,then:'clean'} quand la vérification est un préalable au nettoyage
   const {d,then}=arg.d?arg:{d:arg},clean=then==='clean';
-  const COLS=64,ROWS=16,N=COLS*ROWS;
+  const COLS=32,ROWS=32,N=COLS*ROWS;
   const el=h(`<div class="screen">
     <div class="title-bar"><div class="t"><b>ANUBIS-LEGIT</b> // VÉRIFICATION D'AUTHENTICITÉ</div><div class="crumb">${clean?'ANUBIS ▸ NETTOYER ▸ '+d.id+' ▸ VÉRIFICATION PRÉALABLE':d.id+' · '+d.name}</div></div>
     <div class="split">
       <div class="panel gridbox"><div class="ph"><span>CARTE DES POINTS DE CONTRÔLE</span><span>${N} × 4 Ko</span></div><canvas class="pop"></canvas></div>
       <div class="panel">
-        <div class="ph"><span>ANALYSE</span><span>SPOT-CHECK NON DESTRUCTIF</span></div>
+        <div class="ph"><span>ANALYSE</span><span>NON DESTRUCTIF</span></div>
         <div class="phase" id="phase">EN ATTENTE</div>
         <div class="kv">
           <span>POINTS TESTÉS</span><b id="s-pts">0 / ${N}</b>
@@ -683,13 +634,13 @@ function Legit(arg){
 /* =================================================================== CLEAN */
 function detailClean(d){
   return `<div class="ph"><span>CIBLE</span><span>${d.id}</span></div>
-   <div class="big">${d.name}</div><div class="c-dim" style="font-size:12px;letter-spacing:.15em">${d.size} · ${d.fs} · ${d.bus}</div>
+   <div class="big">${d.name}</div><div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
    <div class="sep"></div>${usage(d)}<div class="sep"></div>
    <div class="ph"><span>MODES DISPONIBLES</span><span></span></div>
    <div class="kv"><span>SÉCURISÉ</span><b class="c-ok">✓ ${d.free} à assainir</b><span>COMPLET</span><b class="${d.sys?'c-bad':'c-ok'}">${d.sys?'⛔ verrouillé':'✓ '+d.size+' à zéro'}</b></div>
    ${d.sys?`<div class="warnbox">⛔ DISQUE SYSTÈME — Anubis s'exécute depuis ce volume. Seul le nettoyage sécurisé de l'espace libre est autorisé.</div>`:''}
    ${d.legit==='fake'?`<div class="warnbox">⚠ Volume contrefait : seuls ≈ ${d.real} existent physiquement. Nettoyage sécurisé interdit : l'espace « libre » annoncé n'existe pas, l'écrire écraserait les fichiers réels. Remise à zéro limitée à la capacité réelle.</div>`:''}
-   ${d.legit==='unk'?`<div class="warnbox" style="color:var(--am);border-color:rgba(255,184,0,.5);background:rgba(255,184,0,.06)">◈ Authenticité non vérifiée — anubis-legit sera lancé avant le choix du mode.</div>`:''}`;
+   ${d.legit==='unk'?`<div class="warnbox am">◈ Authenticité non vérifiée — anubis-legit sera lancé avant le choix du mode.</div>`:''}`;
 }
 function CleanPick(){
   return tableScreen({title:'<b>NETTOYER</b> // SÉLECTION DE LA CIBLE',crumb:'ANUBIS ▸ NETTOYER',detail:detailClean,
@@ -740,11 +691,11 @@ function CleanConfirm({d,mode}){
     <div class="panel confirm${full?' result bad':''}">
       <div class="ph"><span>${full?'ACTION IRRÉVERSIBLE':'RÉCAPITULATIF'}</span><span>${d.id}</span></div>
       <div class="big">${d.name}</div>
-      <div class="kv" style="margin:18px 0;max-width:520px"><span>VOLUME</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>ZONE</span><b>${full?(d.legit==='fake'?'≈ '+d.real+' réels (contrefait)':'disque entier'):d.free+' d\'espace libre'}</b><span>FICHIERS EXISTANTS</span><b class="${full?'c-bad':'c-ok'}">${full?'détruits':'intacts'}</b><span>DURÉE ESTIMÉE</span><b>${eta((full?(d.legit==='fake'?31.9:d.gb):d.freeGb)/d.rate)}</b></div>
-      ${full?`<div style="color:#ffb3c8;line-height:1.7;margin-bottom:18px">Toutes les données de ce disque seront détruites, partitions comprises. Aucun logiciel de récupération ne pourra les retrouver.</div>
-      <div style="letter-spacing:.15em;font-size:12px;margin-bottom:10px">TAPEZ <span style="color:#fff">${d.id}</span> POUR CONFIRMER</div>
+      <div class="kv" style="margin:10px 0"><span>VOLUME</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>ZONE</span><b>${full?(d.legit==='fake'?'≈ '+d.real+' réels (contrefait)':'disque entier'):d.free+' d\'espace libre'}</b><span>FICHIERS EXISTANTS</span><b class="${full?'c-bad':'c-ok'}">${full?'détruits':'intacts'}</b><span>DURÉE ESTIMÉE</span><b>${eta((full?(d.legit==='fake'?31.9:d.gb):d.freeGb)/d.rate)}</b></div>
+      ${full?`<div style="color:#ffb3c8;margin-bottom:10px">Toutes les données de ce disque seront détruites, partitions comprises. Aucun logiciel de récupération ne pourra les retrouver.</div>
+      <div style="letter-spacing:.14em;font-size:10.5px;margin-bottom:6px">TAPEZ <span style="color:#fff">${d.id}</span> POUR CONFIRMER</div>
       <div><span class="inp"><span id="typed" data-ns></span><span class="caret">█</span></span></div>`:
-      `<div style="color:#9fc8d1;line-height:1.7">Seuls les blocs non alloués seront réécrits. Le volume reste utilisable pendant et après l'opération.</div>`}
+      `<div style="color:#9fc8d1">Seuls les blocs non alloués seront réécrits. Le volume reste utilisable pendant et après l'opération.</div>`}
     </div>
     ${keys(full?[['A-Z','SAISIR'],['⏎','EFFACER'],['ESC','ANNULER']]:[['⏎','LANCER'],['ESC','ANNULER']])}
   </div>`);
@@ -761,7 +712,7 @@ function CleanConfirm({d,mode}){
 }
 function eta(sec){if(!sec||!isFinite(sec))return '—';sec=Math.round(sec);const hh=sec/3600|0,mm=(sec%3600)/60|0,ss=sec%60;return hh?`${hh} h ${String(mm).padStart(2,'0')} min`:mm?`${mm} min ${String(ss).padStart(2,'0')} s`:`${ss} s`}
 function Wipe({d,mode}){
-  const full=mode==='full',COLS=96,ROWS=28,N=COLS*ROWS;
+  const full=mode==='full',COLS=80,ROWS=48,N=COLS*ROWS;
   const target=full?(d.legit==='fake'?31.9:d.gb):d.freeGb;
   const el=h(`<div class="screen">
     <div class="title-bar${full?' red':''}"><div class="t"><b>${full?'REMISE À ZÉRO':'NETTOYAGE SÉCURISÉ'}</b> // EN COURS</div><div class="crumb">${d.id} · ${d.name} · SIMULATION ACCÉLÉRÉE</div></div>
@@ -828,14 +779,14 @@ function Wipe({d,mode}){
 
 /* =================================================================== SHUTDOWN */
 function Shutdown(){
-  const el=h(`<div class="screen splash">
-    <div class="boot-log" style="min-width:520px" id="sd"><div class="hd">FERMETURE DE SESSION</div></div>
+  const el=h(`<div class="screen boot">
+    <div class="boot-log" id="sd"><div class="hd">FERMETURE DE SESSION</div></div>
   </div>`);
   const s={el};
   s.ready=async()=>{
     for(const [t,st] of [['démontage des volumes','OK'],['libération des verrous disque','OK'],['purge des tampons mémoire','OK'],['session A7F3-09','TERMINÉE']]){
-      const l=h(`<div>${t} <span class="c-dim">${'.'.repeat(40-t.length)}</span><span class="st c-ok">${st}</span></div>`);$('#sd',el).appendChild(l);scrambleAll(l,0,0,160);await sleep(260)}
-    await sleep(300);document.body.classList.add('off');await sleep(800);
+      const l=h(`<div>${t} <span class="c-dim">${'.'.repeat(36-t.length)}</span><span class="st c-ok">${st}</span></div>`);$('#sd',el).appendChild(l);scrambleAll(l,0,0,160);await sleep(110)}
+    await sleep(150);document.body.classList.add('off');await sleep(480);
     if(TAURI)return TAURI.window.getCurrentWindow().close();
     $('#offmsg').style.display='flex';
   };
