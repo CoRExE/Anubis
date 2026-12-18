@@ -24,7 +24,7 @@ body.web{background:#010203}
 body.web #win{inset:auto;left:50%;top:50%;width:var(--w);height:var(--h);transform:translate(-50%,-50%);border:1px solid var(--line);background:var(--bg);transition:width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1)}
 #bg{position:absolute;inset:0;z-index:0}
 #stage{position:absolute;inset:0;z-index:2}
-.screen{position:absolute;inset:0;padding:28px 16px 14px;display:flex;flex-direction:column;gap:12px;text-shadow:0 0 6px rgba(25,243,255,.25)}
+.screen{position:absolute;inset:0;padding:28px 16px 14px;display:flex;flex-direction:column;gap:12px}
 #drag{position:absolute;top:0;left:0;right:0;height:24px;z-index:70;cursor:default}
 body.burst #stage{animation:burst .2s steps(3)}
 @keyframes burst{0%{transform:none}33%{transform:translate(-3px,1px)}66%{transform:translate(3px,-1px)}100%{transform:none}}
@@ -35,6 +35,8 @@ body.live #hud{opacity:1}
 .hl{position:absolute;top:8px;font-size:10px;letter-spacing:.2em;color:var(--dim);white-space:nowrap}
 .hl.tl{left:16px}.hl.tl b{color:var(--cy);font-weight:normal}
 .hl.tr{right:16px}
+#fps{right:16px;color:var(--am);display:none}
+body.fps #clock{display:none}
 @keyframes blink{50%{opacity:0}}
 
 /* ---------- Panels ---------- */
@@ -48,7 +50,7 @@ body.live #hud{opacity:1}
 .ph span:last-child{color:var(--dim)}
 
 .title-bar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
-.title-bar .t{font-family:var(--disp);font-size:14px;letter-spacing:.2em;color:#e8fdff;white-space:nowrap}
+.title-bar .t{font-family:var(--disp);font-size:14px;letter-spacing:.2em;color:#e8fdff;white-space:nowrap;text-shadow:0 0 8px rgba(25,243,255,.35)}
 .title-bar .t b{color:var(--cy);font-weight:500}
 .title-bar.red{border-color:rgba(255,42,109,.4)}.title-bar.red .t b{color:var(--mg)}
 .crumb{color:var(--dim);font-size:10px;letter-spacing:.16em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,7 +106,7 @@ kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;m
 .dt-row.sel{background:linear-gradient(90deg,rgba(25,243,255,.17),transparent);color:#fff}
 .dt-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cy)}
 .dt-row .id{color:var(--cy)}
-.big{font-family:var(--disp);font-size:14px;letter-spacing:.1em;color:#fff;margin-bottom:3px}
+.big{font-family:var(--disp);font-size:14px;letter-spacing:.1em;color:#fff;margin-bottom:3px;text-shadow:0 0 8px rgba(25,243,255,.35)}
 .sub2{color:var(--dim);font-size:10.5px;letter-spacing:.12em}
 .sep{height:1px;background:var(--line);margin:9px 0}
 .warnbox{margin-top:9px;padding:6px 8px;border:1px solid rgba(255,42,109,.5);color:var(--mg);font-size:10.5px;line-height:1.45;background:rgba(255,42,109,.07)}
@@ -127,7 +129,7 @@ kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;m
 .gridbox canvas{position:absolute;inset:30px 12px 12px 12px;width:calc(100% - 24px);height:calc(100% - 42px)}
 .phase{font-family:var(--disp);font-size:11px;letter-spacing:.16em;color:var(--cy);margin-bottom:9px;min-height:1.2em}
 .result{padding:9px 12px;font-size:11px;line-height:1.5}
-.result .rt{font-family:var(--disp);font-size:15px;letter-spacing:.16em;margin-bottom:3px}
+.result .rt{text-shadow:0 0 8px currentColor;font-family:var(--disp);font-size:15px;letter-spacing:.16em;margin-bottom:3px}
 .result.bad{color:var(--mg)}.result.bad>.bd{border-color:var(--mg);background:rgba(255,42,109,.08)}.result.bad>.bd::before,.result.bad>.bd::after{border-color:var(--mg)}
 .result.good{color:var(--gr)}.result.good>.bd{border-color:var(--gr);background:rgba(61,255,154,.06)}.result.good>.bd::before,.result.good>.bd::after{border-color:var(--gr)}
 .legend{display:flex;gap:5px 12px;font-size:9.5px;color:var(--dim);letter-spacing:.1em;margin-top:10px;flex-wrap:wrap}
@@ -172,6 +174,7 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bez
 <div id="hud">
   <div class="hl tl">ANUBIS<b>://</b> <span id="hudstat">SONDAGE…</span></div>
   <div class="hl tr" id="clock"></div>
+  <div class="hl" id="fps"></div>
 </div>
 <div id="stage"></div>
 <div id="toast"></div>
@@ -251,16 +254,14 @@ function textNodes(root){
   while(w.nextNode())out.push(w.currentNode);return out;
 }
 const blank=s=>s.replace(/\S/g,' ');
-/* Déchiffrage du texte : une seule boucle d'animation pour tous les nœuds,
-   et le texte n'est réécrit que ~22 fois/s (chaque réécriture = un repeint). */
+/* Déchiffrage du texte : une seule boucle d'animation pour tous les nœuds, à la
+   fréquence de l'écran. Le texte courant n'a pas de halo : le réécrire reste peu coûteux. */
 const scrJobs=new Set();let scrRAF=0;
 function scrTick(now){
   for(const j of scrJobs){
     if(now<j.t0)continue;
     const p=Math.min(1,(now-j.t0)/j.dur);
     if(p>=1){j.node.nodeValue=j.out?blank(j.final):j.final;scrJobs.delete(j);j.res();continue}
-    if(now<j.tUp)continue;
-    j.tUp=now+45;
     // Écriture : le texte se résout de gauche à droite. Effacement : l'inverse exact.
     const rev=Math.floor((j.out?1-p:p)*j.n);let s=j.final.slice(0,rev);
     for(let i=rev;i<j.n;i++){const c=j.final[i];s+=/\s/.test(c)?c:(i<rev+4?rg():' ')}
@@ -270,7 +271,7 @@ function scrTick(now){
 }
 function scrambleNode(node,final,delay,dur,out=false){
   return new Promise(res=>{
-    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,tUp:0,out});
+    scrJobs.add({node,final,n:final.length,t0:performance.now()+delay,dur,res,out});
     if(!scrRAF)scrRAF=requestAnimationFrame(scrTick);
   });
 }
@@ -362,11 +363,22 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   e.preventDefault();
+  if(e.key==='F3'){toggleFps();return}
   if(document.body.classList.contains('off')){if(e.key==='Enter')location.reload();return}
   // Pendant une transition, seules les flèches sont mémorisées (jamais ⏎ : pas de validation à l'aveugle).
   if(busy){if(e.key.startsWith('Arrow'))queued=e;return}
   cur&&cur.key&&cur.key(e);
 });
+/* Compteur d'images (F3) : images par seconde et pire image de la dernière demi-seconde. */
+let fpsOn=false;
+function toggleFps(){
+  fpsOn=!fpsOn;const el=$('#fps');el.style.display=fpsOn?'block':'none';document.body.classList.toggle('fps',fpsOn);if(!fpsOn)return;
+  let last=performance.now(),t0=last,n=0,worst=0;
+  (function f(now){if(!fpsOn)return;
+    const dt=now-last;last=now;n++;worst=Math.max(worst,dt);
+    if(now-t0>=500){el.textContent=`${Math.round(n*1000/(now-t0))} FPS · MAX ${worst.toFixed(1)} MS`;t0=now;n=0;worst=0}
+    requestAnimationFrame(f)})(last);
+}
 let toastT;
 function toast(msg,bad){const t=$('#toast');t.className=bad?'bad':'';t.textContent=msg;t.style.display='block';
   t.animate([{opacity:0,transform:'translateX(-50%) scale(1,.05)'},{opacity:1,transform:'translateX(-50%)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});
@@ -383,14 +395,15 @@ const keys=list=>`<div class="keys">${list.map(([k,l])=>`<span><kbd>${k}</kbd>${
     for(const [cv,cx] of [[c,g],[grid,gg]]){cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
     gg.fillStyle='rgba(25,243,255,.08)';for(let x=S/2;x<W;x+=S)for(let y=S/2;y<H;y+=S)gg.fillRect(x,y,1,1)}
   rs();new ResizeObserver(rs).observe($('#win'));const lit=[],pk=[];let last=0;
+  // À la fréquence de l'écran ; les mouvements dépendent du temps écoulé, pas du nombre d'images.
   (function f(now){requestAnimationFrame(f);
-    if(now-last<33)return;last=now;          // 30 images/s suffisent pour ce décor
+    const k=Math.min(4,(now-last)/(1000/30));last=now;   // k = 1 pour une image à 30 Hz
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(grid,0,0);
     const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);
-    if(Math.random()<.3)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
-    for(let i=lit.length-1;i>=0;i--){const p=lit[i];p.l-=.028;if(p.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${p.l*.55})`;g.fillRect(p.x-1,p.y-1,3,3)}
-    if(Math.random()<.02)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(40,140)});
-    for(let i=pk.length-1;i>=0;i--){const p=pk[i];p.x+=p.v;if(p.x-p.len>W){pk.splice(i,1);continue}
+    if(Math.random()<.3*k)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
+    for(let i=lit.length-1;i>=0;i--){const p=lit[i];p.l-=.028*k;if(p.l<=0){lit.splice(i,1);continue}g.fillStyle=`rgba(25,243,255,${p.l*.55})`;g.fillRect(p.x-1,p.y-1,3,3)}
+    if(Math.random()<.02*k)pk.push({y:(Math.random()*H/S|0)*S+S/2,x:-10,v:rnd(8,26),len:rnd(40,140)});
+    for(let i=pk.length-1;i>=0;i--){const p=pk[i];p.x+=p.v*k;if(p.x-p.len>W){pk.splice(i,1);continue}
       const gr=g.createLinearGradient(p.x-p.len,0,p.x,0);gr.addColorStop(0,'rgba(25,243,255,0)');gr.addColorStop(1,'rgba(25,243,255,.4)');g.fillStyle=gr;g.fillRect(p.x-p.len,p.y,p.len,1)}
   })(0);
   const pad=n=>String(n).padStart(2,'0');
@@ -711,6 +724,8 @@ function CleanConfirm({d,mode}){
   }};
 }
 function eta(sec){if(!sec||!isFinite(sec))return '—';sec=Math.round(sec);const hh=sec/3600|0,mm=(sec%3600)/60|0,ss=sec%60;return hh?`${hh} h ${String(mm).padStart(2,'0')} min`:mm?`${mm} min ${String(ss).padStart(2,'0')} s`:`${ss} s`}
+// Teintes des blocs libres, calculées une fois au lieu d'une chaîne de couleur par case et par image.
+const FREE_SHADES=Array.from({length:24},(_,i)=>`rgba(25,243,255,${(.16+.14*i/23).toFixed(3)})`);
 function Wipe({d,mode}){
   const full=mode==='full',COLS=80,ROWS=48,N=COLS*ROWS;
   const target=full?(d.legit==='fake'?31.9:d.gb):d.freeGb;
@@ -745,7 +760,7 @@ function Wipe({d,mode}){
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     const cw=W/COLS,chh=H/ROWS,gp=Math.max(1,cw*.2),t=performance.now();
     for(let i=0;i<N;i++){const x=(i%COLS)*cw,y=(i/COLS|0)*chh,st=cells[i];
-      if(st===0){g.fillStyle=`rgba(25,243,255,${.16+.14*Math.sin(i*12.9898+t/400)**2})`}
+      if(st===0)g.fillStyle=FREE_SHADES[(Math.sin(i*12.9898+t/400)**2*(FREE_SHADES.length-1)+.5)|0];
       else if(st===1)g.fillStyle='rgba(43,107,255,.75)';
       else g.fillStyle='rgba(61,255,154,.32)';
       g.fillRect(x+gp/2,y+gp/2,cw-gp,chh-gp);

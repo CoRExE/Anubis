@@ -1,5 +1,5 @@
-use crate::io::{AlignedBuffer, BlockDevice};
 use crate::i18n::{self, Msg};
+use crate::io::{AlignedBuffer, BlockDevice};
 use anyhow::Result;
 use fastrand::Rng;
 
@@ -26,10 +26,20 @@ pub enum Phase {
 pub enum CheckEvent {
     PhaseStarted(Phase),
     /// A marker was written at this point (or the point failed with an I/O error).
-    Injected { index: u32, io_error: bool },
+    Injected {
+        index: u32,
+        io_error: bool,
+    },
     /// The marker was read back: `ok` is false when the device overwrote it.
-    Verified { index: u32, ok: bool, io_error: bool },
-    Restored { index: u32, failed: bool },
+    Verified {
+        index: u32,
+        ok: bool,
+        io_error: bool,
+    },
+    Restored {
+        index: u32,
+        failed: bool,
+    },
 }
 
 pub fn run_spot_check(
@@ -103,14 +113,25 @@ pub fn run_spot_check(
         }
 
         on_event(CheckEvent::Injected { index: i, io_error });
-        points.push(TestPoint { index: i, offset, original_buf, random_buf, io_error, written });
+        points.push(TestPoint {
+            index: i,
+            offset,
+            original_buf,
+            random_buf,
+            io_error,
+            written,
+        });
     }
 
     // --- PHASE 2: VERIFY CAPACITY ---
     on_event(CheckEvent::PhaseStarted(Phase::Verify));
     for point in points.iter_mut() {
         if point.io_error {
-            on_event(CheckEvent::Verified { index: point.index, ok: false, io_error: true });
+            on_event(CheckEvent::Verified {
+                index: point.index,
+                ok: false,
+                io_error: true,
+            });
             continue;
         }
 
@@ -118,7 +139,11 @@ pub fn run_spot_check(
         if device.read_sector(point.offset, &mut readback_buf).is_err() {
             point.io_error = true;
             report.error_points += 1;
-            on_event(CheckEvent::Verified { index: point.index, ok: false, io_error: true });
+            on_event(CheckEvent::Verified {
+                index: point.index,
+                ok: false,
+                io_error: true,
+            });
             continue;
         }
 
@@ -128,7 +153,11 @@ pub fn run_spot_check(
         } else {
             report.failed_points += 1;
         }
-        on_event(CheckEvent::Verified { index: point.index, ok, io_error: false });
+        on_event(CheckEvent::Verified {
+            index: point.index,
+            ok,
+            io_error: false,
+        });
     }
 
     // --- PHASE 3: RESTORE ORIGINAL DATA (CRITICAL) ---
@@ -144,11 +173,18 @@ pub fn run_spot_check(
         // Restore every sector whose marker was written — including those whose
         // read-back failed in phase 2, otherwise the marker would stay on disk.
         let mut failed = false;
-        if point.written && device.write_sector(point.offset, &point.original_buf).is_err() {
+        if point.written
+            && device
+                .write_sector(point.offset, &point.original_buf)
+                .is_err()
+        {
             tracing::error!("{}", i18n::checker_restore_failed(point.offset));
             failed = true;
         }
-        on_event(CheckEvent::Restored { index: point.index, failed });
+        on_event(CheckEvent::Restored {
+            index: point.index,
+            failed,
+        });
     }
 
     // Calculate estimated true capacity:

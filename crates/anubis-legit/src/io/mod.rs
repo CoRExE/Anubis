@@ -1,6 +1,6 @@
-use std::alloc::{alloc, dealloc, Layout};
-use std::ptr::NonNull;
 use anyhow::Result;
+use std::alloc::{Layout, alloc, dealloc};
+use std::ptr::NonNull;
 
 #[cfg(unix)]
 mod sys_unix;
@@ -24,7 +24,7 @@ impl AlignedBuffer {
         let layout = Layout::from_size_align(size, align).expect("Invalid layout");
         let ptr = unsafe { alloc(layout) };
         let ptr = NonNull::new(ptr).expect("Memory allocation failed for AlignedBuffer");
-        
+
         // Initialize to zero for safety
         unsafe {
             std::ptr::write_bytes(ptr.as_ptr(), 0, layout.size());
@@ -116,7 +116,7 @@ mod tests {
             Ok(mut device) => {
                 let mut buf = AlignedBuffer::new(4096, 4096);
                 buf.as_mut_slice()[0] = 99;
-                
+
                 // Write aligned
                 device.write_sector(0, &buf).unwrap();
 
@@ -127,7 +127,7 @@ mod tests {
                 assert_eq!(read_buf.as_slice()[0], 99);
             }
             Err(e) => {
-                println!("Skipping Direct I/O test due to fs/OS limitations: {}", e);
+                println!("Skipping Direct I/O test due to fs/OS limitations: {e}");
             }
         }
     }
