@@ -8,6 +8,7 @@ Terminal d'intervention disque : explorer des volumes illisibles nativement, vé
 
 | Dossier | Rôle |
 |---|---|
+| `crates/anubis-disk` | Modèle des périphériques : disques, partitions, volumes, points de montage et verrou du disque système, sur macOS, Linux et Windows |
 | `crates/anubis-i18n` | Catalogue de textes partagé par le cœur et l'interface (anglais d'abord, traduction française) |
 | `crates/anubis-legit` | Détection des disques contrefaits (ex-DiskLegit) : bibliothèque + CLI `disklegit` |
 | `app/src-tauri` | Application de bureau (Tauri 2, fenêtre sans bordure) |
@@ -18,7 +19,7 @@ Terminal d'intervention disque : explorer des volumes illisibles nativement, vé
 ```bash
 cargo run -p anubis                     # l'application
 cargo run -p anubis-legit               # la CLI DiskLegit (sudo pour un vrai test)
-cargo run -p anubis-legit --example list_drives
+cargo run -p anubis-disk --example list_disks   # disques, partitions et points de montage
 ```
 
 L'interface s'ouvre aussi dans un navigateur, en mode démo : servez la racine du dépôt (`python3 -m http.server`) puis ouvrez `/app/ui/` (`?lang=fr` pour forcer le français). Les textes viennent de `crates/anubis-i18n/locales`.
@@ -33,5 +34,5 @@ Anglais par défaut, quelle que soit la langue du système. `L` dans le menu pas
 
 ## État
 
-- Réel : liste des disques, verrou du disque système (disque de l'OS et disque d'Anubis).
+- Réel : liste des disques avec partitions, systèmes de fichiers et points de montage, et verrou du disque système (disque de l'OS et disque d'Anubis, toutes partitions comprises). L'interface n'affiche encore que les disques eux-mêmes.
 - Simulé : exploration, vérification d'authenticité depuis l'interface, effacement.
