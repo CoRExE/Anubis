@@ -1,0 +1,101 @@
+{
+  "list": {
+    "WholeDisks": ["disk0", "disk1", "disk3", "disk4", "disk5"],
+    "AllDisksAndPartitions": [
+      {
+        "DeviceIdentifier": "disk0",
+        "Content": "GUID_partition_scheme",
+        "Size": 251000193024,
+        "OSInternal": false,
+        "Partitions": [
+          { "DeviceIdentifier": "disk0s1", "Content": "Apple_APFS_ISC", "Size": 524288000 },
+          { "DeviceIdentifier": "disk0s2", "Content": "Apple_APFS", "Size": 245107195904 },
+          { "DeviceIdentifier": "disk0s3", "Content": "Apple_APFS_Recovery", "Size": 5368664064 }
+        ]
+      },
+      {
+        "DeviceIdentifier": "disk1",
+        "Content": "Apple_APFS_Container",
+        "Size": 524288000,
+        "OSInternal": true,
+        "APFSPhysicalStores": [{ "DeviceIdentifier": "disk0s1" }],
+        "APFSVolumes": [
+          { "DeviceIdentifier": "disk1s1", "VolumeName": "iSCPreboot", "MountPoint": "/System/Volumes/iSCPreboot", "MountedSnapshots": [] },
+          { "DeviceIdentifier": "disk1s2", "VolumeName": "xART", "MountPoint": "/System/Volumes/xarts", "MountedSnapshots": [] }
+        ],
+        "Partitions": []
+      },
+      {
+        "DeviceIdentifier": "disk3",
+        "Content": "Apple_APFS_Container",
+        "Size": 245107195904,
+        "OSInternal": false,
+        "APFSPhysicalStores": [{ "DeviceIdentifier": "disk0s2" }],
+        "APFSVolumes": [
+          {
+            "DeviceIdentifier": "disk3s1",
+            "VolumeName": "Macintosh HD",
+            "MountedSnapshots": [
+              { "SnapshotBSD": "disk3s1s1", "SnapshotMountPoint": "/", "SnapshotName": "com.apple.os.update-0", "Sealed": "Yes" }
+            ]
+          },
+          { "DeviceIdentifier": "disk3s1s1", "VolumeName": "Macintosh HD", "MountPoint": "/" },
+          { "DeviceIdentifier": "disk3s2", "VolumeName": "Preboot", "MountPoint": "/System/Volumes/Preboot", "MountedSnapshots": [] },
+          { "DeviceIdentifier": "disk3s5", "VolumeName": "Macintosh HD - Data", "MountPoint": "/System/Volumes/Data", "MountedSnapshots": [] }
+        ],
+        "Partitions": []
+      },
+      {
+        "DeviceIdentifier": "disk4",
+        "Content": "FDisk_partition_scheme",
+        "Size": 61530439680,
+        "OSInternal": false,
+        "Partitions": [
+          { "DeviceIdentifier": "disk4s1", "Content": "Windows_NTFS", "Size": 61529391104, "VolumeName": "KEY", "MountPoint": "/Volumes/KEY" }
+        ]
+      },
+      {
+        "DeviceIdentifier": "disk5",
+        "Content": "GUID_partition_scheme",
+        "Size": 104857600,
+        "OSInternal": false,
+        "Partitions": [
+          { "DeviceIdentifier": "disk5s1", "Content": "Apple_HFS", "Size": 104824832, "VolumeName": "Installer", "MountPoint": "/Volumes/Installer" }
+        ]
+      }
+    ]
+  },
+  "info": {
+    "disk0": {
+      "DeviceIdentifier": "disk0",
+      "MediaName": "APPLE SSD AP0256Z",
+      "IORegistryEntryName": "APPLE SSD AP0256Z Media",
+      "BusProtocol": "Apple Fabric",
+      "Internal": true,
+      "RemovableMediaOrExternalDevice": false,
+      "TotalSize": 251000193024
+    },
+    "disk4": {
+      "DeviceIdentifier": "disk4",
+      "MediaName": "SanDisk Ultra Fit",
+      "BusProtocol": "USB",
+      "Internal": false,
+      "RemovableMediaOrExternalDevice": true,
+      "TotalSize": 61530439680
+    },
+    "disk4s1": {
+      "DeviceIdentifier": "disk4s1",
+      "FilesystemType": "exfat",
+      "FilesystemName": "ExFAT",
+      "VolumeName": "KEY",
+      "MountPoint": "/Volumes/KEY"
+    },
+    "disk5": {
+      "DeviceIdentifier": "disk5",
+      "MediaName": "Disk Image",
+      "BusProtocol": "Disk Image",
+      "Internal": false,
+      "TotalSize": 104857600
+    }
+  }
+}

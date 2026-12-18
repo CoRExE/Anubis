@@ -1,0 +1,32 @@
+{
+  "disks": [
+    { "Number": 1, "FriendlyName": "SanDisk Ultra Fit", "Size": 30752636928, "BusType": "7" },
+    { "Number": 0, "FriendlyName": "Samsung SSD 970 EVO Plus 1TB", "Size": 1000204886016, "BusType": "NVMe" },
+    { "Number": 2, "FriendlyName": "Generic STORAGE DEVICE", "Size": 0, "BusType": "USB" }
+  ],
+  "partitions": [
+    {
+      "DiskNumber": 0, "PartitionNumber": 3, "Size": 998457950208,
+      "AccessPaths": ["C:\\", "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-501f00000000}\\"]
+    },
+    {
+      "DiskNumber": 0, "PartitionNumber": 1, "Size": 104857600,
+      "AccessPaths": ["\\\\?\\Volume{3c0f8d8a-0000-0000-0000-100000000000}\\"]
+    },
+    { "DiskNumber": 0, "PartitionNumber": 2, "Size": 16777216, "AccessPaths": null },
+    {
+      "DiskNumber": 0, "PartitionNumber": 4, "Size": 1610612736,
+      "AccessPaths": ["\\\\?\\Volume{3c0f8d8a-0000-0000-0000-50e0e8000000}\\"]
+    },
+    {
+      "DiskNumber": 1, "PartitionNumber": 1, "Size": 30751588352,
+      "AccessPaths": ["E:\\", "\\\\?\\Volume{7a1b2c3d-0000-0000-0000-100000000000}\\"]
+    }
+  ],
+  "volumes": [
+    { "Path": "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-501f00000000}\\", "FileSystem": "NTFS", "FileSystemLabel": "Windows" },
+    { "Path": "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-100000000000}\\", "FileSystem": "FAT32", "FileSystemLabel": "" },
+    { "Path": "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-50e0e8000000}\\", "FileSystem": "NTFS", "FileSystemLabel": "Recovery" },
+    { "Path": "\\\\?\\Volume{7a1b2c3d-0000-0000-0000-100000000000}\\", "FileSystem": "exFAT", "FileSystemLabel": "KEY" }
+  ]
+}

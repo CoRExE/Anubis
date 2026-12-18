@@ -1,0 +1,77 @@
+{
+  "blockdevices": [
+    {
+      "name": "loop0", "path": "/dev/loop0", "type": "loop", "size": 77819904,
+      "model": null, "tran": null, "rm": false, "hotplug": false,
+      "fstype": "squashfs", "label": null, "mountpoints": ["/snap/core22/1380"]
+    },
+    {
+      "name": "nvme0n1", "path": "/dev/nvme0n1", "type": "disk", "size": 1000204886016,
+      "model": "Samsung SSD 980 PRO 1TB", "tran": "nvme", "rm": false, "hotplug": false,
+      "fstype": null, "label": null, "mountpoints": [null],
+      "children": [
+        {
+          "name": "nvme0n1p1", "path": "/dev/nvme0n1p1", "type": "part", "size": 536870912,
+          "model": null, "tran": "nvme", "rm": false, "hotplug": false,
+          "fstype": "vfat", "label": null, "mountpoints": ["/boot/efi"]
+        },
+        {
+          "name": "nvme0n1p2", "path": "/dev/nvme0n1p2", "type": "part", "size": 999666974720,
+          "model": null, "tran": "nvme", "rm": false, "hotplug": false,
+          "fstype": "crypto_LUKS", "label": null, "mountpoints": [null],
+          "children": [
+            {
+              "name": "luks-root", "path": "/dev/mapper/luks-root", "type": "crypt", "size": 999650197504,
+              "model": null, "tran": null, "rm": false, "hotplug": false,
+              "fstype": "LVM2_member", "label": null, "mountpoints": [null],
+              "children": [
+                {
+                  "name": "vg-root", "path": "/dev/mapper/vg-root", "type": "lvm", "size": 983543447552,
+                  "model": null, "tran": null, "rm": false, "hotplug": false,
+                  "fstype": "btrfs", "label": "root", "mountpoints": ["/", "/home"]
+                },
+                {
+                  "name": "vg-swap", "path": "/dev/mapper/vg-swap", "type": "lvm", "size": 16106127360,
+                  "model": null, "tran": null, "rm": false, "hotplug": false,
+                  "fstype": "swap", "label": null, "mountpoints": ["[SWAP]"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sda", "path": "/dev/sda", "type": "disk", "size": 30752636928,
+      "model": "Ultra Fit", "tran": "usb", "rm": true, "hotplug": true,
+      "fstype": null, "label": null, "mountpoints": [null],
+      "children": [
+        {
+          "name": "sda1", "path": "/dev/sda1", "type": "part", "size": 30751588352,
+          "model": null, "tran": "usb", "rm": true, "hotplug": true,
+          "fstype": "exfat", "label": "KEY", "mountpoints": ["/media/user/KEY"]
+        }
+      ]
+    },
+    {
+      "name": "sr0", "path": "/dev/sr0", "type": "rom", "size": 1073741312,
+      "model": "DVD-RAM", "tran": "sata", "rm": true, "hotplug": true,
+      "fstype": null, "label": null, "mountpoints": [null]
+    },
+    {
+      "name": "mmcblk0", "path": "/dev/mmcblk0", "type": "disk", "size": 15931539456,
+      "model": null, "tran": null, "rm": false, "hotplug": true,
+      "fstype": "vfat", "label": "CARD", "mountpoints": ["/media/user/CARD"]
+    },
+    {
+      "name": "sdb", "path": "/dev/sdb", "type": "disk", "size": 0,
+      "model": "Card Reader", "tran": "usb", "rm": true, "hotplug": true,
+      "fstype": null, "label": null, "mountpoints": [null]
+    },
+    {
+      "name": "zram0", "path": "/dev/zram0", "type": "disk", "size": 8589934592,
+      "model": null, "tran": null, "rm": false, "hotplug": false,
+      "fstype": "swap", "label": "zram0", "mountpoints": ["[SWAP]"]
+    }
+  ]
+}
