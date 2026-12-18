@@ -2,7 +2,7 @@
 name = "anubis-legit"
 version = "0.2.0"
 edition = "2024"
-description = "Détection des périphériques de stockage falsifiés (anciennement DiskLegit)."
+description = "Detects storage devices that lie about their capacity (formerly DiskLegit)."
 
 [lib]
 name = "anubis_legit"

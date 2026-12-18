@@ -1,0 +1,35 @@
+# Anubis
+
+*[English](README.md) · Français*
+
+Terminal d'intervention disque : explorer des volumes illisibles nativement, vérifier qu'un disque ne ment pas sur sa capacité, et l'effacer proprement. Interface 100 % clavier.
+
+## Structure
+
+| Dossier | Rôle |
+|---|---|
+| `crates/anubis-i18n` | Catalogue de textes partagé par le cœur et l'interface (anglais d'abord, traduction française) |
+| `crates/anubis-legit` | Détection des disques contrefaits (ex-DiskLegit) : bibliothèque + CLI `disklegit` |
+| `app/src-tauri` | Application de bureau (Tauri 2, fenêtre sans bordure) |
+| `app/ui` | Interface (`index.html`) |
+
+## Lancer
+
+```bash
+cargo run -p anubis                     # l'application
+cargo run -p anubis-legit               # la CLI DiskLegit (sudo pour un vrai test)
+cargo run -p anubis-legit --example list_drives
+```
+
+L'interface s'ouvre aussi dans un navigateur, en mode démo : servez la racine du dépôt (`python3 -m http.server`) puis ouvrez `/app/ui/` (`?lang=fr` pour le français). Les textes viennent de `crates/anubis-i18n/locales`.
+
+## Clavier
+
+`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo · `F3` compteur d'images
+
+L'interface et les messages sont en anglais par défaut, en français si le système l'est. `ANUBIS_LANG=fr` ou `ANUBIS_LANG=en` force la langue.
+
+## État
+
+- Réel : liste des disques, verrou du disque système (disque de l'OS et disque d'Anubis).
+- Simulé : exploration, vérification d'authenticité depuis l'interface, effacement.

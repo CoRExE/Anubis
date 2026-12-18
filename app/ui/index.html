@@ -17,8 +17,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;cursor:none;user-select:none;font-size:13px}
-/* La fenêtre : dans Tauri elle occupe toute la fenêtre native (redimensionnée par écran) ;
-   dans un navigateur, elle est simulée par une boîte centrée de la même taille. */
+/* The window: in Tauri it fills the native window (resized per screen);
+   in a browser it is simulated by a centred box of the same size. */
 #win{position:fixed;inset:0;overflow:hidden}
 body.web{background:#010203}
 body.web #win{inset:auto;left:50%;top:50%;width:var(--w);height:var(--h);transform:translate(-50%,-50%);border:1px solid var(--line);background:var(--bg);transition:width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1)}
@@ -29,7 +29,7 @@ body.web #win{inset:auto;left:50%;top:50%;width:var(--w);height:var(--h);transfo
 body.burst #stage{animation:burst .2s steps(3)}
 @keyframes burst{0%{transform:none}33%{transform:translate(-3px,1px)}66%{transform:translate(3px,-1px)}100%{transform:none}}
 
-/* ---------- HUD : une ligne en haut ---------- */
+/* ---------- HUD: one line at the top ---------- */
 #hud{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .4s}
 body.live #hud{opacity:1}
 .hl{position:absolute;top:8px;font-size:10px;letter-spacing:.2em;color:var(--dim);white-space:nowrap}
@@ -67,7 +67,7 @@ kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;m
 .split>.panel{min-height:0;overflow:hidden}
 .split>.panel>.bd::before{top:0;left:0}.split>.panel>.bd::after{bottom:0;right:0}
 
-/* ---------- Logo (sans effet permanent) ---------- */
+/* ---------- Logo (no permanent effect) ---------- */
 .logo{font-family:var(--disp);font-weight:900;letter-spacing:.2em;color:#eafdff;text-shadow:0 0 14px rgba(25,243,255,.55);line-height:1}
 
 /* ---------- Boot ---------- */
@@ -184,10 +184,10 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bez
 
 <script>
 /* =====================================================================
-   ANUBIS — interface. Dans Tauri, la liste des disques et le verrou du disque
-   système viennent de Rust (anubis-legit) ; les actions (exploration,
-   vérification, effacement) restent simulées tant que les moteurs ne sont
-   pas branchés. Hors Tauri (navigateur), tout est en mode démo.
+   ANUBIS — interface. In Tauri, the drive list and the system disk lock
+   come from Rust (anubis-legit); the actions (exploring, verifying,
+   wiping) stay simulated until their engines are wired in. Outside
+   Tauri (in a browser), everything runs in demo mode.
    ===================================================================== */
 const $=(s,r=document)=>r.querySelector(s);
 const h=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
@@ -230,13 +230,13 @@ const demoDisks=()=>[
 const LEGIT={sys:['ui.badge.system','c-dim'],unk:['ui.badge.unverified','c-warn'],ok:['ui.badge.genuine','c-ok'],fake:['ui.badge.counterfeit','c-bad']};
 const HOSTC={ok:'c-ok',warn:'c-warn',bad:'c-bad'};
 const TREE={
- '/':[{n:'DCIM',d:1,t:'2026-08-14'},{n:'Documents',d:1,t:'2026-11-02'},{n:'Musique',d:1,t:'2025-06-21'},{n:'.Trash-1000',d:1,t:'2026-12-01'},{n:'lost+found',d:1,t:'2024-03-09'},{n:'backup_2026-11.tar.zst',s:'4.21 GB',t:'2026-11-30'},{n:'notes.md',s:'12.4 KB',t:'2026-12-15'},{n:'id_ed25519.pub',s:'0.1 KB',t:'2025-01-04'}],
+ '/':[{n:'DCIM',d:1,t:'2026-08-14'},{n:'Documents',d:1,t:'2026-11-02'},{n:'Music',d:1,t:'2025-06-21'},{n:'.Trash-1000',d:1,t:'2026-12-01'},{n:'lost+found',d:1,t:'2024-03-09'},{n:'backup_2026-11.tar.zst',s:'4.21 GB',t:'2026-11-30'},{n:'notes.md',s:'12.4 KB',t:'2026-12-15'},{n:'id_ed25519.pub',s:'0.1 KB',t:'2025-01-04'}],
  '/DCIM':[{n:'100CANON',d:1,t:'2026-08-14'},{n:'IMG_0412.CR3',s:'27.3 MB',t:'2026-08-14'},{n:'IMG_0413.CR3',s:'26.8 MB',t:'2026-08-14'},{n:'VID_0099.MP4',s:'1.42 GB',t:'2026-08-15'}],
  '/DCIM/100CANON':[{n:'IMG_0001.JPG',s:'6.1 MB',t:'2026-07-02'},{n:'IMG_0002.JPG',s:'5.8 MB',t:'2026-07-02'},{n:'IMG_0003.JPG',s:'6.4 MB',t:'2026-07-03'},{n:'IMG_0004.JPG',s:'5.2 MB',t:'2026-07-03'}],
- '/Documents':[{n:'Factures',d:1,t:'2026-10-10'},{n:'CV_2026.pdf',s:'184 KB',t:'2026-09-01'},{n:'rapport_alternance.docx',s:'2.10 MB',t:'2026-06-30'},{n:'disklegit_bench.csv',s:'48 KB',t:'2026-06-21'}],
- '/Documents/Factures':[{n:'2026-09_edf.pdf',s:'92 KB',t:'2026-09-12'},{n:'2026-10_box.pdf',s:'71 KB',t:'2026-10-08'}],
- '/Musique':[{n:'session_01.flac',s:'38.2 MB',t:'2025-06-21'},{n:'session_02.flac',s:'41.7 MB',t:'2025-06-21'}],
- '/.Trash-1000':[{n:'ancien_projet.zip',s:'812 MB',t:'2026-11-29'},{n:'photo_supprimee.jpg',s:'3.2 MB',t:'2026-12-01'}],
+ '/Documents':[{n:'Invoices',d:1,t:'2026-10-10'},{n:'resume_2026.pdf',s:'184 KB',t:'2026-09-01'},{n:'internship_report.docx',s:'2.10 MB',t:'2026-06-30'},{n:'disklegit_bench.csv',s:'48 KB',t:'2026-06-21'}],
+ '/Documents/Invoices':[{n:'2026-09_electricity.pdf',s:'92 KB',t:'2026-09-12'},{n:'2026-10_internet.pdf',s:'71 KB',t:'2026-10-08'}],
+ '/Music':[{n:'session_01.flac',s:'38.2 MB',t:'2025-06-21'},{n:'session_02.flac',s:'41.7 MB',t:'2025-06-21'}],
+ '/.Trash-1000':[{n:'old_project.zip',s:'812 MB',t:'2026-11-29'},{n:'deleted_photo.jpg',s:'3.2 MB',t:'2026-12-01'}],
  '/lost+found':[],
 };
 const SYSROOT=[{n:'Applications',d:1,t:'2026-12-10'},{n:'Library',d:1,t:'2026-12-16'},{n:'System',d:1,t:'2026-11-20'},{n:'Users',d:1,t:'2026-12-17'},{n:'opt',d:1,t:'2026-10-02'},{n:'.anubis',d:1,t:'2026-12-17'}];
@@ -244,14 +244,14 @@ const state={menuSel:0,diskSel:1,cleanSel:1};
 
 /* ---------------- Host system (Tauri bridge) ---------------- */
 const TAURI=window.__TAURI__;
-if(!TAURI)document.body.classList.add('web');   // navigateur : fenêtre simulée
+if(!TAURI)document.body.classList.add('web');   // browser: simulated window
 let DISKS=[],REAL_DISKS=null,HOST=null,mode='demo';
 const fmtBytes=b=>{const u=['B','KB','MB','GB','TB','PB'];let i=0;while(b>=1000&&i<u.length-1){b/=1000;i++}return (i?b.toFixed(b<10?2:b<100?1:0):b)+' '+u[i]};
 const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
 function adaptDrive(d){
   return {id:d.id,path:d.path,name:(d.model||d.id).toUpperCase(),size:fmtBytes(d.sizeBytes),gb:d.sizeBytes/1e9,
     fs:'—',bus:T(d.removable?'ui.bus.external':'ui.bus.internal'),used:null,free:'—',freeGb:null,sys:d.system,legit:d.system?'sys':'unk',
-    host:['warn',T('ui.support.pending')],anubis:T('ui.driver.in_development'),rate:d.removable?.1:1.5,live:true};   // live = disque de cette machine (≠ real : capacité réelle d'un faux disque)
+    host:['warn',T('ui.support.pending')],anubis:T('ui.driver.in_development'),rate:d.removable?.1:1.5,live:true};   // live = a disk of this machine (≠ real: the true capacity of a fake disk)
 }
 const probe=TAURI
   ?Promise.all([TAURI.core.invoke('list_drives'),TAURI.core.invoke('host_info')])
@@ -278,15 +278,15 @@ function textNodes(root){
   while(w.nextNode())out.push(w.currentNode);return out;
 }
 const blank=s=>s.replace(/\S/g,' ');
-/* Déchiffrage du texte : une seule boucle d'animation pour tous les nœuds, à la
-   fréquence de l'écran. Le texte courant n'a pas de halo : le réécrire reste peu coûteux. */
+/* Text scramble: a single animation loop for every node, at the display rate.
+   Body text has no glow, so rewriting it stays cheap. */
 const scrJobs=new Set();let scrRAF=0;
 function scrTick(now){
   for(const j of scrJobs){
     if(now<j.t0)continue;
     const p=Math.min(1,(now-j.t0)/j.dur);
     if(p>=1){j.node.nodeValue=j.out?blank(j.final):j.final;scrJobs.delete(j);j.res();continue}
-    // Écriture : le texte se résout de gauche à droite. Effacement : l'inverse exact.
+    // Writing: the text resolves left to right. Erasing: the exact reverse.
     const rev=Math.floor((j.out?1-p:p)*j.n);let s=j.final.slice(0,rev);
     for(let i=rev;i<j.n;i++){const c=j.final[i];s+=/\s/.test(c)?c:(i<rev+4?rg():' ')}
     j.node.nodeValue=s;
@@ -308,9 +308,9 @@ function decorate(root){
 }
 
 /* ---------------- Assemble / Disassemble ----------------
-   Règle de performance : on n'anime QUE transform et opacity (gérés par le
-   compositeur GPU, sans repeint). Pas de filter, pas de blur, pas de
-   clip-path, et un nombre borné d'éléments animés. */
+   Performance rule: animate ONLY transform and opacity (handled by the GPU
+   compositor, no repaint). No filter, no blur, no clip-path, and a bounded
+   number of animated elements. */
 const BD_OPEN=[{transform:'scale(0,.006)',opacity:0},{transform:'scale(1,.006)',opacity:1,offset:.45},{transform:'scale(1,1)',opacity:1}];
 const BD_CLOSE=[...BD_OPEN].reverse();
 
@@ -323,8 +323,8 @@ async function assemble(root){
   const order=textOrder(nodes),st=Math.min(12,360/Math.max(1,order.length));
   await Promise.all(order.map((i,k)=>scrambleNode(nodes[i],finals[i],60+k*st,Math.max(120,Math.min(300,finals[i].length*7)))));
 }
-/* Sortie = assemblage rembobiné : le texte s'efface en se brouillant, de bas en
-   haut et de droite à gauche, puis les cadres se replient en ligne puis en point. */
+/* Exit = the assembly rewound: text scrambles away bottom to top and right to
+   left, then the frames fold into a line, then a point. */
 function textOrder(nodes){
   const pos=nodes.map((n,i)=>{const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return{i,y:Math.round(b.top/6),x:b.left}});
   return pos.sort((a,b)=>(a.y-b.y)||(a.x-b.x)).map(p=>p.i);
@@ -348,8 +348,8 @@ function burst(){
 
 /* ---------------- Screen manager ---------------- */
 let cur=null,busy=false,queued=null;
-/* Taille de la fenêtre pour chaque écran (px logiques) : la plus petite qui affiche
-   l'écran confortablement. La fenêtre s'agrandit pour le travail sur disque. */
+/* Window size for each screen (logical px): the smallest that shows the screen
+   comfortably. The window grows for disk work. */
 const tableH=()=>Math.min(640,Math.max(350,230+DISKS.length*27));
 const SIZES=new Map([
   [Boot,[480,290]],[Menu,[440,290]],[Shutdown,[460,230]],
@@ -366,7 +366,7 @@ async function fit(make){
   try{
     const win=TAURI.window.getCurrentWindow(),dpi=TAURI.dpi||TAURI.window;
     const [pos,old,sf]=await Promise.all([win.outerPosition(),win.outerSize(),win.scaleFactor()]);
-    // On garde le centre de la fenêtre au même endroit.
+    // Keep the window's centre where it was.
     const cx=pos.x+old.width/2,cy=pos.y+old.height/2;
     await win.setSize(new dpi.LogicalSize(w,hh));
     await win.setPosition(new dpi.PhysicalPosition(Math.round(cx-w*sf/2),Math.max(0,Math.round(cy-hh*sf/2))));
@@ -379,7 +379,7 @@ async function go(make,arg){
   const s=make(arg);s.alive=true;cur=s;
   stage.appendChild(s.el);decorate(s.el);
   assemble(s.el);
-  await sleep(60); // le clavier répond presque tout de suite ; le texte finit de s'écrire en fond
+  await sleep(60); // the keyboard answers almost at once; the text finishes writing in the background
   busy=false;s.ready&&s.ready();
   if(queued){const q=queued;queued=null;s.key&&s.key(q)}
 }
@@ -389,11 +389,11 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();
   if(e.key==='F3'){toggleFps();return}
   if(document.body.classList.contains('off')){if(e.key==='Enter')location.reload();return}
-  // Pendant une transition, seules les flèches sont mémorisées (jamais ⏎ : pas de validation à l'aveugle).
+  // During a transition only arrows are queued (never ⏎: no blind confirmation).
   if(busy){if(e.key.startsWith('Arrow'))queued=e;return}
   cur&&cur.key&&cur.key(e);
 });
-/* Compteur d'images (F3) : images par seconde et pire image de la dernière demi-seconde. */
+/* Frame counter (F3): frames per second and the worst frame of the last half second. */
 let fpsOn=false;
 function toggleFps(){
   fpsOn=!fpsOn;const el=$('#fps');el.style.display=fpsOn?'block':'none';document.body.classList.toggle('fps',fpsOn);if(!fpsOn)return;
@@ -411,17 +411,17 @@ function shake(el){el.animate([{transform:'translateX(0)'},{transform:'translate
 function sweep(el){const b=el.querySelector(':scope>.bd');if(!b)return;b.style.transformOrigin='left center';b.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>b.style.transformOrigin=''}
 const keys=list=>`<div class="keys">${list.map(([k,l])=>`<span><kbd>${k}</kbd>${l}</span>`).join('')}</div>`;
 
-/* ---------------- Background + clock + ambient flicker ---------------- */
+/* ---------------- Background + clock ---------------- */
 (()=>{const c=$('#bg'),g=c.getContext('2d');let W,H;
-  // La grille de points est statique : dessinée une fois hors écran, puis recopiée.
+  // The dot grid is static: drawn once off-screen, then copied.
   const grid=document.createElement('canvas'),gg=grid.getContext('2d'),S=32;
   function rs(){const d=Math.min(2,devicePixelRatio||1),wn=$('#win');W=wn.clientWidth;H=wn.clientHeight;
     for(const [cv,cx] of [[c,g],[grid,gg]]){cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
     gg.fillStyle='rgba(25,243,255,.08)';for(let x=S/2;x<W;x+=S)for(let y=S/2;y<H;y+=S)gg.fillRect(x,y,1,1)}
   rs();new ResizeObserver(rs).observe($('#win'));const lit=[],pk=[];let last=0;
-  // À la fréquence de l'écran ; les mouvements dépendent du temps écoulé, pas du nombre d'images.
+  // At the display rate; motion depends on elapsed time, not on the frame count.
   (function f(now){requestAnimationFrame(f);
-    const k=Math.min(4,(now-last)/(1000/30));last=now;   // k = 1 pour une image à 30 Hz
+    const k=Math.min(4,(now-last)/(1000/30));last=now;   // k = 1 for one frame at 30 Hz
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(grid,0,0);
     const d=Math.min(2,devicePixelRatio||1);g.setTransform(d,0,0,d,0,0);
     if(Math.random()<.3*k)lit.push({x:(Math.random()*W/S|0)*S+S/2,y:(Math.random()*H/S|0)*S+S/2,l:1});
@@ -545,7 +545,7 @@ function hexPreview(name){
   const magic={zst:[0x28,0xB5,0x2F,0xFD],pdf:[0x25,0x50,0x44,0x46,0x2D,0x31,0x2E,0x37],jpg:[0xFF,0xD8,0xFF,0xE0],cr3:[0,0,0,0x18,0x66,0x74,0x79,0x70,0x63,0x72,0x78,0x20],zip:[0x50,0x4B,3,4],docx:[0x50,0x4B,3,4],flac:[0x66,0x4C,0x61,0x43],mp4:[0,0,0,0x20,0x66,0x74,0x79,0x70,0x69,0x73,0x6F,0x6D]}[ext];
   let seed=hash(name);const R=()=>(seed=Math.imul(seed^seed>>>15,2246822507)>>>0,seed&255);
   let bytes=[];
-  if(['md','pub','csv'].includes(ext)){const t=ext==='md'?'# Notes\n\n- racheter un SSD\n- tester la clé USB du marché avec Anubis\n- ':ext==='csv'?'device,announced,real,points\nultra_flash,2000,31.9,1024\n':'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK user@host';bytes=[...t].map(c=>c.charCodeAt(0)&255)}
+  if(['md','pub','csv'].includes(ext)){const t=ext==='md'?'# Notes\n\n- buy a new SSD\n- test the flea-market USB stick with Anubis\n- ':ext==='csv'?'device,announced,real,points\nultra_flash,2000,31.9,1024\n':'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK user@host';bytes=[...t].map(c=>c.charCodeAt(0)&255)}
   else bytes=(magic||[]).slice();
   while(bytes.length<64)bytes.push(R());
   let out='';
@@ -592,7 +592,7 @@ function Browser(d){
 
 /* =================================================================== LEGIT */
 function Legit(arg){
-  // arg = disque, ou {d,then:'clean'} quand la vérification est un préalable au nettoyage
+  // arg = a disk, or {d,then:'clean'} when the check comes before a wipe
   const {d,then}=arg.d?arg:{d:arg},clean=then==='clean';
   const COLS=32,ROWS=32,N=COLS*ROWS;
   const el=h(`<div class="screen">
@@ -682,14 +682,14 @@ function CleanPick(){
   return tableScreen({title:`<b>${T('ui.menu.clean')}</b> // ${T('ui.clean.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.clean')}`,detail:detailClean,
     keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.choose')],['ESC',T('ui.key.back')]],back:Menu,
     onEnter:d=>{
-      if(d.legit!=='unk')return go(CleanMode,d);          // vérifié, ou disque système (protégé autrement)
+      if(d.legit!=='unk')return go(CleanMode,d);          // verified, or the system disk (protected otherwise)
       if(d.live)return realOnly(T('ui.toast.verify_live'));
       toast(T('ui.toast.check_required'));
       go(Legit,{d,then:'clean'});
     }});
 }
 function CleanMode(d){
-  const fake=d.legit==='fake';   // l'espace libre d'un contrefait est fictif : l'écrire détruirait les vrais fichiers
+  const fake=d.legit==='fake';   // a fake's free space is fictitious: writing it would destroy the real files
   const el=h(`<div class="screen">
     <div class="title-bar"><div class="t"><b>${T('ui.menu.clean')}</b> // ${T('ui.clean.mode_title')}</div><div class="crumb">ANUBIS ▸ ${T('ui.menu.clean')} ▸ ${d.id}</div></div>
     <div class="cards">
@@ -747,7 +747,7 @@ function CleanConfirm({d,mode}){
   }};
 }
 function eta(sec){if(!sec||!isFinite(sec))return '—';sec=Math.round(sec);const hh=sec/3600|0,mm=(sec%3600)/60|0,ss=sec%60;return hh?`${hh} h ${String(mm).padStart(2,'0')} min`:mm?`${mm} min ${String(ss).padStart(2,'0')} s`:`${ss} s`}
-// Teintes des blocs libres, calculées une fois au lieu d'une chaîne de couleur par case et par image.
+// Free-block shades, computed once instead of a colour string per block and per frame.
 const FREE_SHADES=Array.from({length:24},(_,i)=>`rgba(25,243,255,${(.16+.14*i/23).toFixed(3)})`);
 function Wipe({d,mode}){
   const full=mode==='full',COLS=80,ROWS=48,N=COLS*ROWS;

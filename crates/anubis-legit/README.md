@@ -1,54 +1,60 @@
 # DiskLegit 🕵️‍♂️🔍
 
-**DiskLegit** est un outil en ligne de commande (CLI) écrit en Rust qui permet de détecter les clés USB et disques durs falsifiés (Spoofing de capacité).
-Contrairement aux outils classiques qui écrivent sur l'intégralité du disque (processus destructif et extrêmement long), DiskLegit utilise un algorithme intelligent de **Spot-Checking non destructif**.
+*English · [Français](README.fr.md)*
 
-## 🚀 Fonctionnalités
+**DiskLegit** is a command-line tool written in Rust that detects counterfeit USB sticks and drives (capacity spoofing).
+Unlike the usual tools, which write the whole disk (a destructive and very slow process), DiskLegit uses a **non-destructive spot-checking** algorithm.
 
-* **Spot-Checking Intelligent :** Vérifie la capacité réelle d'un périphérique en quelques secondes en écrivant uniquement sur des points de contrôle stratégiques.
-* **Non Destructif :** Sauvegarde le contenu original du bloc avant le test, et le restaure immédiatement après. Vous ne perdez pas vos données.
-* **Multiplateforme :** 
-  * 🐧 **Linux** (Support natif de `/dev/sdX` et `/dev/nvmeX`)
-  * 🍏 **macOS** (Support natif via `/dev/rdiskX`, avec démontage automatique)
-  * 🪟 **Windows** (Support natif via accès brut en ligne de commande aux volumes logiques `\\.\T:`, verrouillage `FSCTL_LOCK_VOLUME`)
-* **Interface intuitive :** Barres de progression, menus interactifs et rapports colorés.
+## 🚀 Features
 
-## 🛠️ Comment ça marche ?
+* **Smart spot-checking:** checks a device's real capacity in seconds by writing only to strategic checkpoints.
+* **Non-destructive:** backs up each block's original content before the test and restores it right after. You keep your data.
+* **Cross-platform:**
+  * 🐧 **Linux** (native `/dev/sdX` and `/dev/nvmeX` support)
+  * 🍏 **macOS** (native support through `/dev/rdiskX`, with automatic unmounting)
+  * 🪟 **Windows** (native support through raw command-line access to logical volumes `\\.\T:`, locked with `FSCTL_LOCK_VOLUME`)
+* **Clear interface:** progress bars, interactive menus and coloured reports.
 
-Les clés USB contrefaites ("Fake Flash") sont programmées pour mentir au système d'exploitation en déclarant une fausse capacité (ex: 2 To alors qu'elles ne contiennent qu'une puce de 32 Go). Lorsqu'on écrit au-delà de 32 Go, les anciennes données sont écrasées cycliquement, corrompant les fichiers.
+## 🛠️ How it works
 
-**DiskLegit** court-circuite le système de fichiers en utilisant du **Direct I/O** (accès bas niveau). Il effectue une passe de vérification en 3 phases pour contrer la réécriture cyclique :
-1. **Injection** : Écrit des marqueurs aléatoires de 4 Ko à intervalles réguliers sur toute la capacité déclarée.
-2. **Vérification** : Relit chaque marqueur pour vérifier si les données correspondent ou si elles ont été corrompues/écrasées par le firmware menteur.
-3. **Restauration** : Restitue les données originales précédemment sauvegardées en mémoire.
+Counterfeit USB sticks ("fake flash") are programmed to lie to the operating system about their capacity (e.g. 2 TB when they hold a 32 GB chip). Writing beyond 32 GB overwrites older data in a loop, corrupting files.
 
-Si des points de contrôle échouent, DiskLegit calcule avec précision la **véritable capacité** de la puce mémoire.
+**DiskLegit** bypasses the filesystem with **Direct I/O** (low-level access). It runs a three-phase pass that defeats the wrap-around:
+1. **Injection:** writes random 4 KB markers at regular intervals across the whole advertised capacity.
+2. **Verification:** reads every marker back to check whether it matches or was corrupted or overwritten by the lying firmware.
+3. **Restoration:** puts back the original data saved in memory beforehand.
 
-## 📦 Compilation & Installation
+If checkpoints fail, DiskLegit computes the memory chip's **true capacity** precisely.
 
-Assurez-vous d'avoir [Rust](https://www.rust-lang.org/) d'installé sur votre machine.
+## 📦 Build & install
+
+Make sure [Rust](https://www.rust-lang.org/) is installed on your machine.
 
 ### Linux / macOS
 ```bash
 cargo build --release
 sudo ./target/release/disklegit
 ```
-*(Privilèges `sudo` requis pour l'accès direct aux périphériques blocs)*
+*(`sudo` is required for direct access to block devices)*
 
 ### Windows
-Vous pouvez compiler nativement depuis Windows, ou faire une compilation croisée depuis Linux/macOS à l'aide de `mingw-w64`.
+You can build natively on Windows, or cross-compile from Linux/macOS with `mingw-w64`.
 ```bash
-# Ajout de la cible Windows
+# Add the Windows target
 rustup target add x86_64-pc-windows-gnu
 
-# Compilation
+# Build
 cargo build --release --target x86_64-pc-windows-gnu
 ```
-Ensuite, lancez `disklegit.exe` dans un terminal ouvert en tant qu'**Administrateur**.
+Then run `disklegit.exe` in a terminal opened as **Administrator**.
 
-## ⚠️ Avertissement de sécurité
+## Language
 
-Bien que DiskLegit restaure immédiatement les blocs modifiés, une coupure brutale d'alimentation ou un retrait de la clé pendant la microseconde du test peut entraîner la corruption d'un seul bloc (4 Ko). Ce risque est infime, mais il est recommandé de ne pas utiliser l'outil sur un disque contenant des données critiques sans sauvegarde.
+Messages are in English by default, and in French when the system is. `ANUBIS_LANG=fr` or `ANUBIS_LANG=en` forces the language.
 
-## 📄 Licence
-Ce projet est open-source.
+## ⚠️ Safety warning
+
+Although DiskLegit restores the modified blocks immediately, a sudden power cut or unplugging the stick during the microsecond of the test can corrupt a single block (4 KB). The risk is tiny, but do not use the tool on a disk holding critical data without a backup.
+
+## 📄 License
+This project is open source.
