@@ -300,6 +300,41 @@ mod tests {
         assert!(!disks[0].system);
     }
 
+    /// The app sends disks to the UI as they are: the field names are its contract.
+    #[test]
+    fn disks_serialize_in_camel_case() {
+        let mut d = disk("sdb", &["/media/KEY"]);
+        d.bus = Bus::Usb;
+        d.partitions[0].volumes.push(Volume::default());
+        let json = serde_json::to_value(&d).unwrap();
+        for key in [
+            "id",
+            "path",
+            "model",
+            "sizeBytes",
+            "bus",
+            "removable",
+            "system",
+            "partitions",
+        ] {
+            assert!(json.get(key).is_some(), "missing {key}: {json}");
+        }
+        assert_eq!(json["bus"], "usb");
+        let part = &json["partitions"][0];
+        for key in [
+            "id",
+            "path",
+            "sizeBytes",
+            "filesystem",
+            "label",
+            "mountPoints",
+            "volumes",
+        ] {
+            assert!(part.get(key).is_some(), "missing partition {key}: {part}");
+        }
+        assert!(part["volumes"][0].get("mountPoints").is_some());
+    }
+
     #[test]
     fn filesystem_names_are_normalized() {
         assert_eq!(normalize_fs("msdos").as_deref(), Some("fat"));
