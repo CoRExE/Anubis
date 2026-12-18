@@ -6,5 +6,4 @@
 
 pub mod checker;
 pub mod drives;
-pub mod i18n;
 pub mod io;

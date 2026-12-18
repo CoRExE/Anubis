@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -172,13 +172,13 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bez
 <div id="win">
 <canvas id="bg"></canvas>
 <div id="hud">
-  <div class="hl tl">ANUBIS<b>://</b> <span id="hudstat">SONDAGE…</span></div>
+  <div class="hl tl">ANUBIS<b>://</b> <span id="hudstat"></span></div>
   <div class="hl tr" id="clock"></div>
   <div class="hl" id="fps"></div>
 </div>
 <div id="stage"></div>
 <div id="toast"></div>
-<div id="offmsg">[ ⏎ ] REDÉMARRER ANUBIS</div>
+<div id="offmsg"></div>
 <div id="drag" data-tauri-drag-region></div>
 </div>
 
@@ -197,14 +197,37 @@ const GLYPHS='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=<>/\\|[]{}';
 const rg=()=>GLYPHS[Math.random()*GLYPHS.length|0];
 const stage=$('#stage');
 
-/* ---------------- Données démo ---------------- */
-const DEMO_DISKS=[
- {id:'disk0',name:'APPLE SSD AP1024Z',size:'1.00 TB',gb:1000,fs:'APFS',bus:'NVMe · INTERNE',used:.62,free:'380 GB',freeGb:380,sys:true,legit:'sys',host:['ok','natif · lecture / écriture'],anubis:'pilote apfs (lecture)',rate:2.6},
- {id:'disk2',name:'SAMSUNG PORTABLE T7',size:'500 GB',gb:500,fs:'NTFS',bus:'USB-C 3.2',used:.41,free:'295 GB',freeGb:295,legit:'unk',host:['warn','partiel · lecture seule'],anubis:'pilote ntfs (lecture / écriture)',rate:1.02},
- {id:'disk3',name:'SANDISK ULTRA FIT',size:'64 GB',gb:64,fs:'exFAT',bus:'USB 3.0',used:.18,free:'52.4 GB',freeGb:52.4,legit:'unk',host:['ok','natif · lecture / écriture'],anubis:'pilote exfat (lecture / écriture)',rate:.13},
- {id:'disk4',name:'ULTRA FLASH PRO 2TB',size:'2.00 TB',gb:2000,fs:'ext4',bus:'USB 2.0',used:.012,free:'1.97 TB',freeGb:1976,legit:'unk',fake:true,real:'31.9 GB',host:['bad','non supporté'],anubis:'pilote ext4 (lecture)',rate:.021},
+/* ---------------- Strings ----------------
+   Every visible string comes from the anubis-i18n catalog (crates/anubis-i18n/locales).
+   T(key, vars) fills {placeholders}; TN(key, n) picks key.one / key.other.
+   Missing strings fall back to English, then to the key itself. */
+let LANG='en',STR={},EN={},PLURAL=new Intl.PluralRules('en');
+const T=(k,v)=>{let s=STR[k]??EN[k]??k;if(v)for(const n in v)s=s.replaceAll(`{${n}}`,v[n]);return s};
+const TN=(k,n,v)=>T(`${k}.${PLURAL.select(n)==='one'?'one':'other'}`,{n,...v});
+async function loadStrings(){
+  try{
+    if(window.__TAURI__){const c=await window.__TAURI__.core.invoke('i18n_catalog');LANG=c.lang;STR=JSON.parse(c.strings);EN=JSON.parse(c.fallback)}
+    else{ // browser demo: ?lang=fr, else the browser language; serve the repository root
+      const want=(new URLSearchParams(location.search).get('lang')||navigator.language||'en').toLowerCase();
+      LANG=want.startsWith('fr')?'fr':'en';
+      const get=l=>fetch(`../../crates/anubis-i18n/locales/${l}.json`).then(r=>r.json());
+      EN=await get('en');STR=LANG==='en'?EN:await get(LANG);
+    }
+  }catch(err){console.error('[anubis] string catalog unavailable',err)}
+  document.documentElement.lang=LANG;PLURAL=new Intl.PluralRules(LANG);
+  $('#hudstat').textContent=T('ui.hud.probing');$('#offmsg').textContent=T('ui.restart');
+}
+const strings=loadStrings();
+
+/* ---------------- Demo data ---------------- */
+let DEMO_DISKS=[];
+const demoDisks=()=>[
+ {id:'disk0',name:'APPLE SSD AP1024Z',size:'1.00 TB',gb:1000,fs:'APFS',bus:'NVMe · '+T('ui.bus.internal'),used:.62,free:'380 GB',freeGb:380,sys:true,legit:'sys',host:['ok',T('ui.support.native_rw')],anubis:T('ui.driver.read',{fs:'apfs'}),rate:2.6},
+ {id:'disk2',name:'SAMSUNG PORTABLE T7',size:'500 GB',gb:500,fs:'NTFS',bus:'USB-C 3.2',used:.41,free:'295 GB',freeGb:295,legit:'unk',host:['warn',T('ui.support.partial_ro')],anubis:T('ui.driver.read_write',{fs:'ntfs'}),rate:1.02},
+ {id:'disk3',name:'SANDISK ULTRA FIT',size:'64 GB',gb:64,fs:'exFAT',bus:'USB 3.0',used:.18,free:'52.4 GB',freeGb:52.4,legit:'unk',host:['ok',T('ui.support.native_rw')],anubis:T('ui.driver.read_write',{fs:'exfat'}),rate:.13},
+ {id:'disk4',name:'ULTRA FLASH PRO 2TB',size:'2.00 TB',gb:2000,fs:'ext4',bus:'USB 2.0',used:.012,free:'1.97 TB',freeGb:1976,legit:'unk',fake:true,real:'31.9 GB',host:['bad',T('ui.support.unsupported')],anubis:T('ui.driver.read',{fs:'ext4'}),rate:.021},
 ];
-const LEGIT={sys:['SYSTÈME','c-dim'],unk:['NON VÉRIFIÉ','c-warn'],ok:['LÉGITIME','c-ok'],fake:['CONTREFAIT','c-bad']};
+const LEGIT={sys:['ui.badge.system','c-dim'],unk:['ui.badge.unverified','c-warn'],ok:['ui.badge.genuine','c-ok'],fake:['ui.badge.counterfeit','c-bad']};
 const HOSTC={ok:'c-ok',warn:'c-warn',bad:'c-bad'};
 const TREE={
  '/':[{n:'DCIM',d:1,t:'2026-08-14'},{n:'Documents',d:1,t:'2026-11-02'},{n:'Musique',d:1,t:'2025-06-21'},{n:'.Trash-1000',d:1,t:'2026-12-01'},{n:'lost+found',d:1,t:'2024-03-09'},{n:'backup_2026-11.tar.zst',s:'4.21 GB',t:'2026-11-30'},{n:'notes.md',s:'12.4 KB',t:'2026-12-15'},{n:'id_ed25519.pub',s:'0.1 KB',t:'2025-01-04'}],
@@ -219,31 +242,32 @@ const TREE={
 const SYSROOT=[{n:'Applications',d:1,t:'2026-12-10'},{n:'Library',d:1,t:'2026-12-16'},{n:'System',d:1,t:'2026-11-20'},{n:'Users',d:1,t:'2026-12-17'},{n:'opt',d:1,t:'2026-10-02'},{n:'.anubis',d:1,t:'2026-12-17'}];
 const state={menuSel:0,diskSel:1,cleanSel:1};
 
-/* ---------------- Système hôte (pont Tauri) ---------------- */
+/* ---------------- Host system (Tauri bridge) ---------------- */
 const TAURI=window.__TAURI__;
 if(!TAURI)document.body.classList.add('web');   // navigateur : fenêtre simulée
-let DISKS=DEMO_DISKS,REAL_DISKS=null,HOST=null,mode='demo';
+let DISKS=[],REAL_DISKS=null,HOST=null,mode='demo';
 const fmtBytes=b=>{const u=['B','KB','MB','GB','TB','PB'];let i=0;while(b>=1000&&i<u.length-1){b/=1000;i++}return (i?b.toFixed(b<10?2:b<100?1:0):b)+' '+u[i]};
 const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
 function adaptDrive(d){
   return {id:d.id,path:d.path,name:(d.model||d.id).toUpperCase(),size:fmtBytes(d.sizeBytes),gb:d.sizeBytes/1e9,
-    fs:'—',bus:d.removable?'EXTERNE':'INTERNE',used:null,free:'—',freeGb:null,sys:d.system,legit:d.system?'sys':'unk',
-    host:['warn','analyse à venir'],anubis:'anubis-fs · en développement',rate:d.removable?.1:1.5,live:true};   // live = disque de cette machine (≠ real : capacité réelle d'un faux disque)
+    fs:'—',bus:T(d.removable?'ui.bus.external':'ui.bus.internal'),used:null,free:'—',freeGb:null,sys:d.system,legit:d.system?'sys':'unk',
+    host:['warn',T('ui.support.pending')],anubis:T('ui.driver.in_development'),rate:d.removable?.1:1.5,live:true};   // live = disque de cette machine (≠ real : capacité réelle d'un faux disque)
 }
 const probe=TAURI
   ?Promise.all([TAURI.core.invoke('list_drives'),TAURI.core.invoke('host_info')])
      .then(([d,hst])=>{HOST=hst;REAL_DISKS=d.map(adaptDrive);if(REAL_DISKS.length)mode='real'})
-     .catch(err=>console.error('[anubis] sondage impossible',err))
+     .catch(err=>console.error('[anubis] drive probe failed',err))
   :Promise.resolve();
 function setMode(m){
   mode=(m==='real'&&REAL_DISKS&&REAL_DISKS.length)?'real':'demo';
   DISKS=mode==='real'?REAL_DISKS:DEMO_DISKS;
   state.diskSel=Math.min(state.diskSel,DISKS.length-1);
-  $('#hudstat').textContent=`${DISKS.length} VOLUME${DISKS.length>1?'S':''} · ${mode==='real'?'SYSTÈME RÉEL':'DÉMO'}`;
+  $('#hudstat').textContent=`${TN('ui.volumes',DISKS.length)} · ${T(mode==='real'?'ui.mode.real':'ui.mode.demo')}`;
 }
-const sysIds=()=>DISKS.filter(d=>d.sys).map(d=>d.id).join(', ')||'aucun';
+const sysIds=()=>DISKS.filter(d=>d.sys).map(d=>d.id).join(', ')||T('ui.none');
 const realOnly=msg=>{toast(msg);return true};
-probe.then(()=>setMode(mode)); // même si le démarrage est passé avec ⏎
+// Disks are known once the strings (demo disks) and the probe (real disks) are in.
+const probed=Promise.all([strings,probe]).then(()=>{DEMO_DISKS=demoDisks();setMode(mode)});
 
 /* ---------------- Text helpers ---------------- */
 function textNodes(root){
@@ -346,7 +370,7 @@ async function fit(make){
     const cx=pos.x+old.width/2,cy=pos.y+old.height/2;
     await win.setSize(new dpi.LogicalSize(w,hh));
     await win.setPosition(new dpi.PhysicalPosition(Math.round(cx-w*sf/2),Math.max(0,Math.round(cy-hh*sf/2))));
-  }catch(err){console.error('[anubis] redimensionnement impossible',err)}
+  }catch(err){console.error('[anubis] window resize failed',err)}
 }
 async function go(make,arg){
   if(busy)return;busy=true;
@@ -411,34 +435,33 @@ const keys=list=>`<div class="keys">${list.map(([k,l])=>`<span><kbd>${k}</kbd>${
 })();
 
 /* =================================================================== BOOT */
-const BOOT_LINES=[
+// Each line: [text, status, color]. Lines that depend on the host are built once disks are known.
+const bootLines=()=>[
   ['[core] anubis-core','OK','c-ok'],
- ['[core] backend direct-io','OK','c-ok'],
- ['[lgit] anubis-legit','OK','c-ok'],
-    ['[fs  ] pilotes apfs · ntfs · ext4 · exfat','OK','c-ok'],
- ['[fs  ] pilote hfs+','EXPÉRIMENTAL','c-warn'],
- ['[cln ] anubis-clean','OK','c-ok'],
- ['[sec ] verrou disque système → disk0','ARMÉ','c-bad'],
- ['[priv] accès bloc brut','ACCORDÉ','c-ok'],
- ['[scan] sondage des périphériques','4 VOLUMES','c-cy'],
+  ['[core] backend direct-io','OK','c-ok'],
+  ['[lgit] anubis-legit','OK','c-ok'],
+  [T('ui.boot.fs_drivers'),'OK','c-ok'],
+  [T('ui.boot.fs_hfs'),T('ui.boot.experimental'),'c-warn'],
+  ['[cln ] anubis-clean','OK','c-ok'],
+  [T('ui.boot.system_lock',{ids:sysIds()}),T('ui.boot.armed'),'c-bad'],
+  HOST&&!HOST.privileged?[T('ui.boot.raw_access'),T('ui.boot.not_root'),'c-warn']:[T('ui.boot.raw_access'),T('ui.boot.granted'),'c-ok'],
+  [T('ui.boot.scan'),TN('ui.volumes',DISKS.length),'c-cy'],
 ];
 function Boot(){
   const el=h(`<div class="screen boot">
-    <div class="boot-log"><div class="hd">ANUBIS v0.1.0 — INITIALISATION</div><div id="blog"></div></div>
-    <div class="boot-bar"><div class="lbl"><span>CHARGEMENT</span><span id="bpct">000 %</span></div><div class="track"><div class="fill" id="bfill"></div></div></div>
+    <div class="boot-log"><div class="hd">${T('ui.boot.title',{version:'0.1.0'})}</div><div id="blog"></div></div>
+    <div class="boot-bar"><div class="lbl"><span>${T('ui.boot.loading')}</span><span id="bpct">000 %</span></div><div class="track"><div class="fill" id="bfill"></div></div></div>
   </div>`);
   const s={el};
   s.ready=async()=>{
     const log=$('#blog',el),pct=$('#bpct',el),fill=$('#bfill',el);
-    for(let i=0;i<BOOT_LINES.length;i++){
+    await probed;const lines=bootLines();
+    for(let i=0;i<lines.length;i++){
       if(!s.alive)return;
-      let [t,st,c]=BOOT_LINES[i];
-      if(t.startsWith('[sec')){await probe;setMode(mode);t=`[sec ] verrou disque système → ${sysIds()}`}
-      if(t.startsWith('[priv')&&HOST&&!HOST.privileged){st='NON ROOT';c='c-warn'}
-      if(t.startsWith('[scan')){st=`${DISKS.length} VOLUME${DISKS.length>1?'S':''}`}
+      const [t,st,c]=lines[i];
       const line=h(`<div>${t} <span class="c-dim">${'.'.repeat(Math.max(3,44-t.length))}</span><span class="st ${c}">${st}</span></div>`);
       log.appendChild(line);scrambleAll(line,0,0,90);
-      const p=Math.round((i+1)/BOOT_LINES.length*100);
+      const p=Math.round((i+1)/lines.length*100);
       fill.style.transition='width .1s';fill.style.width=p+'%';pct.textContent=String(p).padStart(3,'0')+' %';
       await sleep(rnd(30,70));
     }
@@ -452,14 +475,14 @@ function Boot(){
 function Menu(){
   document.body.classList.add('live');
   const items=[
-    {k:'01',t:'EXPLORER',d:'Lire n\'importe quel volume · APFS · NTFS · ext4 · exFAT',go:()=>go(Explorer)},
-    {k:'02',t:'NETTOYER',d:'Espace libre ou remise à zéro complète',go:()=>go(CleanPick)},
-    {k:'03',t:'QUITTER',d:'Démonter les volumes et fermer',go:()=>go(Shutdown),danger:1},
+    {k:'01',t:T('ui.menu.explore'),d:T('ui.menu.explore_desc'),go:()=>go(Explorer)},
+    {k:'02',t:T('ui.menu.clean'),d:T('ui.menu.clean_desc'),go:()=>go(CleanPick)},
+    {k:'03',t:T('ui.menu.quit'),d:T('ui.menu.quit_desc'),go:()=>go(Shutdown),danger:1},
   ];
   const el=h(`<div class="screen menu">
-    <div class="menu-head"><div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div><div class="sub">// INTERVENTION DISQUE</div></div>
+    <div class="menu-head"><div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div><div class="sub">${T('ui.menu.tagline')}</div></div>
     <div class="menu-list">${items.map((it,i)=>`<div class="mi panel${it.danger?' danger':''}" data-i="${i}"><span class="mk">${it.k}</span><div><div class="mt">${it.t}</div><div class="md">${it.d}</div></div><span class="arrow">▸</span></div>`).join('')}</div>
-    ${keys([['↑↓','NAVIGUER'],['⏎','SÉLECTIONNER'],['1-3','DIRECT'],...(REAL_DISKS&&REAL_DISKS.length?[['D',mode==='real'?'DÉMO':'RÉEL']]:[])])}
+    ${keys([['↑↓',T('ui.key.navigate')],['⏎',T('ui.key.select')],['1-3',T('ui.key.direct')],...(REAL_DISKS&&REAL_DISKS.length?[['D',T(mode==='real'?'ui.mode.demo':'ui.mode.real_short')]]:[])])}
   </div>`);
   const rows=[...el.querySelectorAll('.mi')];let sel=state.menuSel,locked=false;
   const paint=()=>rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));paint();
@@ -470,31 +493,31 @@ function Menu(){
     if(e.key==='ArrowUp')move(sel-1);else if(e.key==='ArrowDown')move(sel+1);
     else if(e.key==='Enter'||e.key===' ')pick();
     else if(/^[1-3]$/.test(e.key)){move(+e.key-1);pick()}
-    else if(e.key.toLowerCase()==='d'&&REAL_DISKS&&REAL_DISKS.length){setMode(mode==='real'?'demo':'real');toast(mode==='real'?'SYSTÈME RÉEL — DISQUES DE CETTE MACHINE':'MODE DÉMO — DONNÉES SIMULÉES');go(Menu)}
+    else if(e.key.toLowerCase()==='d'&&REAL_DISKS&&REAL_DISKS.length){setMode(mode==='real'?'demo':'real');toast(T(mode==='real'?'ui.toast.mode_real':'ui.toast.mode_demo'));go(Menu)}
   }};
 }
 
 /* =================================================================== DISK TABLE (shared) */
 function diskTable(){
-  return `<div class="dt-row dt-head"><span>VOLUME</span><span>MODÈLE</span><span>CAPACITÉ</span><span>FS</span><span>INTÉGRITÉ</span></div>`+
-   DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}</span><span>${d.size}</span><span>${d.fs}</span><span><span class="badge ${LEGIT[d.legit][1]}">${LEGIT[d.legit][0]}</span></span></div>`).join('');
+  return `<div class="dt-row dt-head"><span>${T('ui.table.volume')}</span><span>${T('ui.table.model')}</span><span>${T('ui.table.capacity')}</span><span>${T('ui.table.fs')}</span><span>${T('ui.table.integrity')}</span></div>`+
+   DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}</span><span>${d.size}</span><span>${d.fs}</span><span><span class="badge ${LEGIT[d.legit][1]}">${T(LEGIT[d.legit][0])}</span></span></div>`).join('');
 }
-function usage(d){if(d.used==null)return `<div class="ph"><span>OCCUPATION</span><span>—</span></div><div class="sub2">ANALYSE DU SYSTÈME DE FICHIERS REQUISE</div>`;return `<div class="ph"><span>OCCUPATION</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>LIBRE</span><b>${d.free}</b></div>`}
+function usage(d){if(d.used==null)return `<div class="ph"><span>${T('ui.usage.title')}</span><span>—</span></div><div class="sub2">${T('ui.usage.scan_required')}</div>`;return `<div class="ph"><span>${T('ui.usage.title')}</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>${T('ui.usage.free')}</span><b>${d.free}</b></div>`}
 function detailExplore(d){
-  return `<div class="ph"><span>DÉTAIL DU VOLUME</span><span>${d.id}</span></div>
+  return `<div class="ph"><span>${T('ui.explore.detail')}</span><span>${d.id}</span></div>
    <div class="big">${d.name}</div><div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
    <div class="sep"></div>${usage(d)}<div class="sep"></div>
-   <div class="ph"><span>PRISE EN CHARGE</span><span></span></div>
+   <div class="ph"><span>${T('ui.explore.support')}</span><span></span></div>
    <div class="kv"><span>macOS</span><b class="${HOSTC[d.host[0]]}">${d.host[1]}</b><span>ANUBIS</span><b class="c-ok">${d.anubis}</b></div>
-   ${d.sys?`<div class="warnbox">⚠ DISQUE SYSTÈME — Anubis s'exécute depuis ce volume. Vérification d'authenticité et remise à zéro désactivées.</div>`:
-     d.legit==='fake'?`<div class="warnbox">⚠ CE VOLUME MENT SUR SA CAPACITÉ — réelle ≈ ${d.real}. Toute donnée écrite au-delà sera corrompue.</div>`:
-     d.legit==='ok'?`<div class="okbox">✓ Authenticité confirmée par anubis-legit.</div>`:
-     `<div class="warnbox am">◈ Authenticité non vérifiée — appuyez sur [V] pour lancer anubis-legit.</div>`}`;
+   ${d.sys?`<div class="warnbox">${T('ui.explore.warn_system')}</div>`:
+     d.legit==='fake'?`<div class="warnbox">${T('ui.explore.warn_fake',{real:d.real})}</div>`:
+     d.legit==='ok'?`<div class="okbox">${T('ui.explore.genuine')}</div>`:
+     `<div class="warnbox am">${T('ui.explore.unverified')}</div>`}`;
 }
 function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
   const el=h(`<div class="screen">
     <div class="title-bar"><div class="t">${title}</div><div class="crumb">${crumb}</div></div>
-    <div class="split"><div class="panel"><div class="ph"><span>VOLUMES DÉTECTÉS</span><span>${DISKS.length}</span></div>${diskTable()}</div><div class="panel" id="det"></div></div>
+    <div class="split"><div class="panel"><div class="ph"><span>${T('ui.table.detected')}</span><span>${DISKS.length}</span></div>${diskTable()}</div><div class="panel" id="det"></div></div>
     ${keys(keyList)}
   </div>`);
   const rows=[...el.querySelectorAll('.dt-row[data-i]')],det=$('#det',el);let sel=state.diskSel;
@@ -508,11 +531,11 @@ function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
   }};
 }
 function Explorer(){
-  return tableScreen({title:'<b>EXPLORER</b> // SÉLECTION DU VOLUME',crumb:'ANUBIS ▸ EXPLORER',detail:detailExplore,
-    keyList:[['↑↓','VOLUME'],['⏎','OUVRIR'],['V','VÉRIFIER'],['ESC','RETOUR']],
-    onEnter:d=>d.live?realOnly('EXPLORATION RÉELLE — PILOTES ANUBIS-FS EN DÉVELOPPEMENT · [D] AU MENU POUR LA DÉMO'):go(Browser,d),back:Menu,
-    onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast('⛔ VÉRIFICATION INTERDITE SUR LE DISQUE SYSTÈME',1);shake($('#det'))}
-      else if(d.live)realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');else go(Legit,d)}}});
+  return tableScreen({title:`<b>${T('ui.menu.explore')}</b> // ${T('ui.explore.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.explore')}`,detail:detailExplore,
+    keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.open')],['V',T('ui.key.verify')],['ESC',T('ui.key.back')]],
+    onEnter:d=>d.live?realOnly(T('ui.toast.explore_live')):go(Browser,d),back:Menu,
+    onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast(T('ui.toast.verify_system'),1);shake($('#det'))}
+      else if(d.live)realOnly(T('ui.toast.verify_live'));else go(Legit,d)}}});
 }
 
 /* =================================================================== BROWSER */
@@ -533,26 +556,26 @@ function hexPreview(name){
 function Browser(d){
   let path='/';const stack=[];
   const el=h(`<div class="screen">
-    <div class="title-bar"><div class="t"><b>${d.id}s1</b> <span id="path"></span></div><div class="crumb">${d.fs.toUpperCase()} · ${d.sys?'NATIF':'PILOTE ANUBIS'} · LECTURE SEULE</div></div>
+    <div class="title-bar"><div class="t"><b>${d.id}s1</b> <span id="path"></span></div><div class="crumb">${d.fs.toUpperCase()} · ${T(d.sys?'ui.browse.native':'ui.browse.anubis_driver')} · ${T('ui.browse.read_only')}</div></div>
     <div class="split"><div class="panel" id="list"></div><div class="panel" id="prev"></div></div>
-    ${keys([['↑↓','NAVIGUER'],['⏎','OUVRIR'],['⌫','PARENT'],['C','COPIER'],['ESC','VOLUMES']])}
+    ${keys([['↑↓',T('ui.key.navigate')],['⏎',T('ui.key.open')],['⌫',T('ui.key.parent')],['C',T('ui.key.copy')],['ESC',T('ui.key.volumes')]])}
   </div>`);
   const list=$('#list',el),prev=$('#prev',el),pth=$('#path',el);let sel=0,entries=[];
   const load=()=>{entries=(d.sys&&path==='/')?SYSROOT:(TREE[path]||[]);sel=Math.min(sel,Math.max(0,entries.length-1))};
   const renderList=anim=>{
     pth.textContent=path==='/'?':/':':'+path;
-    list.innerHTML=`<div class="ph"><span>CONTENU</span><span>${entries.length} ÉLÉMENT(S)</span></div>`+
-      (entries.length?entries.map((f,i)=>`<div class="fl-row${f.d?' dir':''}${i===sel?' sel':''}"><span class="ic">${f.d?'▣':'≡'}</span><span class="nm">${f.n}${f.d?'/':''}</span><span class="sz">${f.d?'—':f.s}</span><span class="dtt">${f.t||'2026-07-02'}</span></div>`).join(''):`<div class="empty">∅ DOSSIER VIDE</div>`);
+    list.innerHTML=`<div class="ph"><span>${T('ui.browse.contents')}</span><span>${TN('ui.browse.items',entries.length)}</span></div>`+
+      (entries.length?entries.map((f,i)=>`<div class="fl-row${f.d?' dir':''}${i===sel?' sel':''}"><span class="ic">${f.d?'▣':'≡'}</span><span class="nm">${f.n}${f.d?'/':''}</span><span class="sz">${f.d?'—':f.s}</span><span class="dtt">${f.t||'2026-07-02'}</span></div>`).join(''):`<div class="empty">${T('ui.browse.empty')}</div>`);
     decorate(list);if(anim)scrambleAll(list,0,8,160);renderPrev(anim);
   };
   const renderPrev=anim=>{
     const f=entries[sel];
-    if(!f){prev.innerHTML=`<div class="ph"><span>APERÇU</span><span></span></div><div class="empty">—</div>`;decorate(prev);return}
+    if(!f){prev.innerHTML=`<div class="ph"><span>${T('ui.browse.preview')}</span><span></span></div><div class="empty">—</div>`;decorate(prev);return}
     const full=(path==='/'?'/':path+'/')+f.n;
-    prev.innerHTML=`<div class="ph"><span>APERÇU</span><span>${f.d?'DOSSIER':'FICHIER'}</span></div>
+    prev.innerHTML=`<div class="ph"><span>${T('ui.browse.preview')}</span><span>${T(f.d?'ui.browse.folder':'ui.browse.file')}</span></div>
       <div class="big" style="word-break:break-all">${f.n}</div>
-      <div class="kv" style="margin:12px 0"><span>CHEMIN</span><b>${full}</b><span>TAILLE</span><b>${f.d?((TREE[full]||[]).length+' éléments'):f.s}</b><span>MODIFIÉ</span><b>${f.t||'2026-07-02'}</b><span>INODE</span><b>0x${(hash(full)&0xffffff).toString(16).toUpperCase()}</b>${path==='/.Trash-1000'?'<span>ÉTAT</span><b class="c-warn">dans la corbeille</b>':''}</div>
-      <div class="sep"></div>${f.d?'<div class="c-dim" style="font-size:12px;letter-spacing:.15em">⏎ pour entrer dans le dossier</div>':`<div class="ph"><span>HEX · 64 PREMIERS OCTETS</span><span></span></div><div class="hex">${hexPreview(f.n)}</div>`}`;
+      <div class="kv" style="margin:12px 0"><span>${T('ui.browse.path')}</span><b>${full}</b><span>${T('ui.browse.size')}</span><b>${f.d?TN('ui.browse.entries',(TREE[full]||[]).length):f.s}</b><span>${T('ui.browse.modified')}</span><b>${f.t||'2026-07-02'}</b><span>${T('ui.browse.inode')}</span><b>0x${(hash(full)&0xffffff).toString(16).toUpperCase()}</b>${path==='/.Trash-1000'?`<span>${T('ui.browse.state')}</span><b class="c-warn">${T('ui.browse.in_trash')}</b>`:''}</div>
+      <div class="sep"></div>${f.d?`<div class="c-dim" style="font-size:12px;letter-spacing:.15em">${T('ui.browse.enter_hint')}</div>`:`<div class="ph"><span>${T('ui.browse.hex')}</span><span></span></div><div class="hex">${hexPreview(f.n)}</div>`}`;
     decorate(prev);if(anim)scrambleAll(prev,0,5,150);
   };
   load();renderList(false);
@@ -560,9 +583,9 @@ function Browser(d){
     const f=entries[sel];
     if((e.key==='ArrowUp'||e.key==='ArrowDown')&&entries.length){sel=(sel+(e.key==='ArrowUp'?-1:1)+entries.length)%entries.length;
       list.querySelectorAll('.fl-row').forEach((r,i)=>r.classList.toggle('sel',i===sel));renderPrev(true)}
-    else if(e.key==='Enter'&&f){if(f.d){stack.push(sel);path=(path==='/'?'/':path+'/')+f.n;sel=0;load();renderList(true);burst()}else toast('APERÇU COMPLET — NON IMPLÉMENTÉ DANS LA DÉMO')}
+    else if(e.key==='Enter'&&f){if(f.d){stack.push(sel);path=(path==='/'?'/':path+'/')+f.n;sel=0;load();renderList(true);burst()}else toast(T('ui.toast.preview_demo'))}
     else if(e.key==='Backspace'||e.key==='ArrowLeft'){if(path!=='/'){path=path.slice(0,path.lastIndexOf('/'))||'/';sel=stack.pop()||0;load();renderList(true)}}
-    else if(e.key.toLowerCase()==='c'&&f)toast(`COPIE DE « ${f.n} » — NON IMPLÉMENTÉE DANS LA DÉMO`);
+    else if(e.key.toLowerCase()==='c'&&f)toast(T('ui.toast.copy_demo',{name:f.n}));
     else if(e.key==='Escape')go(Explorer);
   }};
 }
@@ -573,26 +596,26 @@ function Legit(arg){
   const {d,then}=arg.d?arg:{d:arg},clean=then==='clean';
   const COLS=32,ROWS=32,N=COLS*ROWS;
   const el=h(`<div class="screen">
-    <div class="title-bar"><div class="t"><b>ANUBIS-LEGIT</b> // VÉRIFICATION D'AUTHENTICITÉ</div><div class="crumb">${clean?'ANUBIS ▸ NETTOYER ▸ '+d.id+' ▸ VÉRIFICATION PRÉALABLE':d.id+' · '+d.name}</div></div>
+    <div class="title-bar"><div class="t"><b>ANUBIS-LEGIT</b> // ${T('ui.legit.title')}</div><div class="crumb">${clean?`ANUBIS ▸ ${T('ui.menu.clean')} ▸ ${d.id} ▸ ${T('ui.legit.precheck')}`:d.id+' · '+d.name}</div></div>
     <div class="split">
-      <div class="panel gridbox"><div class="ph"><span>CARTE DES POINTS DE CONTRÔLE</span><span>${N} × 4 Ko</span></div><canvas class="pop"></canvas></div>
+      <div class="panel gridbox"><div class="ph"><span>${T('ui.legit.map')}</span><span>${T('ui.legit.map_size',{n:N})}</span></div><canvas class="pop"></canvas></div>
       <div class="panel">
-        <div class="ph"><span>ANALYSE</span><span>NON DESTRUCTIF</span></div>
-        <div class="phase" id="phase">EN ATTENTE</div>
+        <div class="ph"><span>${T('ui.legit.analysis')}</span><span>${T('ui.legit.non_destructive')}</span></div>
+        <div class="phase" id="phase">${T('ui.legit.waiting')}</div>
         <div class="kv">
-          <span>POINTS TESTÉS</span><b id="s-pts">0 / ${N}</b>
-          <span>VALIDES</span><b class="c-ok" id="s-ok">0</b>
-          <span>CORROMPUS</span><b class="c-bad" id="s-bad">0</b>
-          <span>ERREURS I/O</span><b id="s-io">0</b>
-          <span>CAPACITÉ ANNONCÉE</span><b>${d.size}</b>
-          <span>CAPACITÉ RÉELLE</span><b id="s-real">—</b>
+          <span>${T('ui.legit.tested')}</span><b id="s-pts">0 / ${N}</b>
+          <span>${T('ui.legit.valid')}</span><b class="c-ok" id="s-ok">0</b>
+          <span>${T('ui.legit.corrupted')}</span><b class="c-bad" id="s-bad">0</b>
+          <span>${T('ui.legit.io_errors')}</span><b id="s-io">0</b>
+          <span>${T('ui.legit.advertised')}</span><b>${d.size}</b>
+          <span>${T('ui.legit.real')}</span><b id="s-real">—</b>
         </div>
-        <div class="legend"><span><i style="background:rgba(25,243,255,.15)"></i>EN ATTENTE</span><span><i style="background:#19f3ff"></i>MARQUEUR</span><span><i style="background:#3dff9a"></i>VALIDE</span><span><i style="background:#ff2a6d"></i>CORROMPU</span></div>
+        <div class="legend"><span><i style="background:rgba(25,243,255,.15)"></i>${T('ui.legit.waiting')}</span><span><i style="background:#19f3ff"></i>${T('ui.legit.legend_marker')}</span><span><i style="background:#3dff9a"></i>${T('ui.legit.legend_valid')}</span><span><i style="background:#ff2a6d"></i>${T('ui.legit.legend_corrupted')}</span></div>
         <div class="minilog" id="mlog" data-ns></div>
       </div>
     </div>
     <div id="res"></div>
-    ${keys([['ESC','RETOUR (APRÈS RESTAURATION)']])}
+    ${keys([['ESC',T('ui.legit.back_after_restore')]])}
   </div>`);
   const cv=$('canvas',el),g=cv.getContext('2d'),cells=new Uint8Array(N),glow=new Float32Array(N);
   let done=false,restoreAt=-1;const s={el};
@@ -616,29 +639,29 @@ function Legit(arg){
   s.ready=async()=>{
     draw();
     const okAt=i=>!d.fake||i<16||Math.random()<.012;
-    set('phase','PHASE 1/3 — INJECTION DES MARQUEURS');log('sauvegarde des secteurs d\'origine en mémoire');log('écriture de motifs aléatoires (graine '+(Math.random()*1e9|0).toString(16)+')');
+    set('phase',T('ui.legit.phase_inject'));log(T('ui.legit.log_backup'));log(T('ui.legit.log_write',{seed:(Math.random()*1e9|0).toString(16)}));
     for(let i=0;i<N;i+=8){if(!s.alive)return;for(let j=i;j<i+8;j++){cells[j]=1;glow[j]=1}set('s-pts',`${i+8} / ${N}`);await sleep(7)}
-    set('phase','PHASE 2/3 — VÉRIFICATION');log('relecture de chaque marqueur en Direct I/O');
+    set('phase',T('ui.legit.phase_verify'));log(T('ui.legit.log_reread'));
     let ok=0,bad=0;
     for(let i=0;i<N;i+=8){if(!s.alive)return;for(let j=i;j<i+8;j++){const k=okAt(j);cells[j]=k?2:3;glow[j]=1;k?ok++:bad++}set('s-ok',ok);set('s-bad',bad);await sleep(7)}
-    if(bad)log(`<span style="color:#ff2a6d">${bad} marqueurs écrasés — réécriture cyclique détectée</span>`);
-    set('phase','PHASE 3/3 — RESTAURATION');log('restauration en ordre inverse (anti-alias)');
+    if(bad)log(`<span style="color:#ff2a6d">${T('ui.legit.log_overwritten',{n:bad})}</span>`);
+    set('phase',T('ui.legit.phase_restore'));log(T('ui.legit.log_restore'));
     for(let i=N-1;i>=0;i-=COLS/2){if(!s.alive)return;restoreAt=i;for(let j=i;j>i-COLS/2&&j>=0;j--)glow[j]=.8;await sleep(28)}
-    restoreAt=-1;log('secteurs d\'origine restaurés · 0 octet modifié');
+    restoreAt=-1;log(T('ui.legit.log_restored'));
     done=true;
     set('s-real',d.fake?'≈ '+d.real:d.size);
     d.legit=d.fake?'fake':'ok';
     const r=$('#res',el);
     r.innerHTML=d.fake
-      ?`<div class="panel result bad"><div class="rt">⚠ CONTREFAÇON DÉTECTÉE</div>Ce volume annonce ${d.size} mais n'en contient réellement que ≈ ${d.real}. Au-delà, le contrôleur écrase les anciennes données en boucle.</div>`
-      :`<div class="panel result good"><div class="rt">✓ VOLUME LÉGITIME</div>Les ${N} points de contrôle ont été relus à l'identique. La capacité annoncée (${d.size}) est réelle.</div>`;
+      ?`<div class="panel result bad"><div class="rt">${T('ui.legit.fake_title')}</div>${T('ui.legit.fake_body',{size:d.size,real:d.real})}</div>`
+      :`<div class="panel result good"><div class="rt">${T('ui.legit.genuine_title')}</div>${T('ui.legit.genuine_body',{n:N,size:d.size})}</div>`;
     decorate(r);burst();r.animate([{opacity:0,transform:'scale(1,.05)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});scrambleAll(r,80,12,300);
-    $('.keys',el).innerHTML=clean
-      ?'<span><kbd>⏎</kbd>CONTINUER VERS LE NETTOYAGE</span><span><kbd>ESC</kbd>CHANGER DE CIBLE</span>'
-      :'<span><kbd>⏎</kbd>RETOUR AUX VOLUMES</span><span><kbd>ESC</kbd>RETOUR</span>';
+    $('.keys',el).outerHTML=keys(clean
+      ?[['⏎',T('ui.legit.continue_clean')],['ESC',T('ui.legit.change_target')]]
+      :[['⏎',T('ui.legit.back_volumes')],['ESC',T('ui.key.back')]]);
   };
   s.key=e=>{if(e.key!=='Escape'&&e.key!=='Enter')return;
-    if(!done)return toast('◈ PATIENTEZ — LES SECTEURS D\'ORIGINE DOIVENT ÊTRE RESTAURÉS');
+    if(!done)return toast(T('ui.toast.wait_restore'));
     if(!clean)return go(Explorer);
     go(e.key==='Enter'?CleanMode:CleanPick,d)};
   return s;
@@ -646,52 +669,52 @@ function Legit(arg){
 
 /* =================================================================== CLEAN */
 function detailClean(d){
-  return `<div class="ph"><span>CIBLE</span><span>${d.id}</span></div>
+  return `<div class="ph"><span>${T('ui.clean.target')}</span><span>${d.id}</span></div>
    <div class="big">${d.name}</div><div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
    <div class="sep"></div>${usage(d)}<div class="sep"></div>
-   <div class="ph"><span>MODES DISPONIBLES</span><span></span></div>
-   <div class="kv"><span>SÉCURISÉ</span><b class="c-ok">✓ ${d.free} à assainir</b><span>COMPLET</span><b class="${d.sys?'c-bad':'c-ok'}">${d.sys?'⛔ verrouillé':'✓ '+d.size+' à zéro'}</b></div>
-   ${d.sys?`<div class="warnbox">⛔ DISQUE SYSTÈME — Anubis s'exécute depuis ce volume. Seul le nettoyage sécurisé de l'espace libre est autorisé.</div>`:''}
-   ${d.legit==='fake'?`<div class="warnbox">⚠ Volume contrefait : seuls ≈ ${d.real} existent physiquement. Nettoyage sécurisé interdit : l'espace « libre » annoncé n'existe pas, l'écrire écraserait les fichiers réels. Remise à zéro limitée à la capacité réelle.</div>`:''}
-   ${d.legit==='unk'?`<div class="warnbox am">◈ Authenticité non vérifiée — anubis-legit sera lancé avant le choix du mode.</div>`:''}`;
+   <div class="ph"><span>${T('ui.clean.modes')}</span><span></span></div>
+   <div class="kv"><span>${T('ui.clean.secure')}</span><b class="c-ok">${T('ui.clean.to_sanitize',{free:d.free})}</b><span>${T('ui.clean.full')}</span><b class="${d.sys?'c-bad':'c-ok'}">${d.sys?T('ui.clean.locked'):T('ui.clean.to_zero',{size:d.size})}</b></div>
+   ${d.sys?`<div class="warnbox">${T('ui.clean.warn_system')}</div>`:''}
+   ${d.legit==='fake'?`<div class="warnbox">${T('ui.clean.warn_fake',{real:d.real})}</div>`:''}
+   ${d.legit==='unk'?`<div class="warnbox am">${T('ui.clean.unverified')}</div>`:''}`;
 }
 function CleanPick(){
-  return tableScreen({title:'<b>NETTOYER</b> // SÉLECTION DE LA CIBLE',crumb:'ANUBIS ▸ NETTOYER',detail:detailClean,
-    keyList:[['↑↓','VOLUME'],['⏎','CHOISIR'],['ESC','RETOUR']],back:Menu,
+  return tableScreen({title:`<b>${T('ui.menu.clean')}</b> // ${T('ui.clean.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.clean')}`,detail:detailClean,
+    keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.choose')],['ESC',T('ui.key.back')]],back:Menu,
     onEnter:d=>{
       if(d.legit!=='unk')return go(CleanMode,d);          // vérifié, ou disque système (protégé autrement)
-      if(d.live)return realOnly('VÉRIFICATION RÉELLE — DROITS ADMINISTRATEUR REQUIS · PROCHAINE ÉTAPE');
-      toast('◈ VÉRIFICATION D\'AUTHENTICITÉ OBLIGATOIRE AVANT TOUT EFFACEMENT');
+      if(d.live)return realOnly(T('ui.toast.verify_live'));
+      toast(T('ui.toast.check_required'));
       go(Legit,{d,then:'clean'});
     }});
 }
 function CleanMode(d){
   const fake=d.legit==='fake';   // l'espace libre d'un contrefait est fictif : l'écrire détruirait les vrais fichiers
   const el=h(`<div class="screen">
-    <div class="title-bar"><div class="t"><b>NETTOYER</b> // MODE D'EFFACEMENT</div><div class="crumb">ANUBIS ▸ NETTOYER ▸ ${d.id}</div></div>
+    <div class="title-bar"><div class="t"><b>${T('ui.menu.clean')}</b> // ${T('ui.clean.mode_title')}</div><div class="crumb">ANUBIS ▸ ${T('ui.menu.clean')} ▸ ${d.id}</div></div>
     <div class="cards">
       <div class="card panel${fake?' locked':''}" data-m="secure">
-        <div class="ck">MODE 01</div><div class="ct">SÉCURISÉ</div><div class="cs">ESPACE LIBRE UNIQUEMENT</div>
-        <div class="cd">Écrase chaque bloc que le système de fichiers considère comme libre. Vos fichiers restent intacts ; les fichiers supprimés deviennent définitivement irrécupérables. Idéal avant de revendre ou de prêter un disque.</div>
-        ${fake?`<div class="lock">⛔ VERROUILLÉ — ${d.id} est contrefait. Ses ${d.free} « libres » n'existent pas : le contrôleur les replierait sur les ≈ ${d.real} réels et écraserait vos fichiers.</div>`:
-        `<div class="kv"><span>CIBLE</span><b>${d.free} libres</b><span>FICHIERS</span><b class="c-ok">conservés</b><span>MÉTHODE</span><b>1 passe · vérification</b></div>`}
+        <div class="ck">${T('ui.clean.mode_n',{n:'01'})}</div><div class="ct">${T('ui.clean.secure')}</div><div class="cs">${T('ui.clean.secure_sub')}</div>
+        <div class="cd">${T('ui.clean.secure_desc')}</div>
+        ${fake?`<div class="lock">${T('ui.clean.secure_locked',{id:d.id,free:d.free,real:d.real})}</div>`:
+        `<div class="kv"><span>${T('ui.clean.target')}</span><b>${T('ui.clean.free_amount',{free:d.free})}</b><span>${T('ui.clean.files')}</span><b class="c-ok">${T('ui.clean.kept')}</b><span>${T('ui.clean.method')}</span><b>${T('ui.clean.one_pass')}</b></div>`}
       </div>
       <div class="card panel red${d.sys?' locked':''}" data-m="full">
-        <div class="ck">MODE 02</div><div class="ct">COMPLET</div><div class="cs">REMISE À ZÉRO INTÉGRALE</div>
-        <div class="cd">Chaque secteur du disque est réécrit à 0x00, table de partitions comprise. Le disque ressort vierge, comme sorti d'usine.</div>
-        ${d.sys?`<div class="lock">⛔ VERROUILLÉ — ${d.id} héberge le système d'exploitation et Anubis lui-même. La remise à zéro est interdite sur ce volume.</div>`:
-        `<div class="kv"><span>CIBLE</span><b>${fake?'≈ '+d.real+' réels':d.size+' · tout le disque'}</b><span>FICHIERS</span><b class="c-bad">détruits</b><span>RÉVERSIBLE</span><b class="c-bad">NON</b></div>`}
+        <div class="ck">${T('ui.clean.mode_n',{n:'02'})}</div><div class="ct">${T('ui.clean.full')}</div><div class="cs">${T('ui.clean.full_sub')}</div>
+        <div class="cd">${T('ui.clean.full_desc')}</div>
+        ${d.sys?`<div class="lock">${T('ui.clean.full_locked',{id:d.id})}</div>`:
+        `<div class="kv"><span>${T('ui.clean.target')}</span><b>${fake?T('ui.clean.real_amount',{real:d.real}):T('ui.clean.whole_disk_amount',{size:d.size})}</b><span>${T('ui.clean.files')}</span><b class="c-bad">${T('ui.clean.destroyed')}</b><span>${T('ui.clean.reversible')}</span><b class="c-bad">${T('ui.clean.no')}</b></div>`}
       </div>
     </div>
-    ${keys([['←→','MODE'],['⏎','CONTINUER'],['ESC','RETOUR']])}
+    ${keys([['←→',T('ui.key.mode')],['⏎',T('ui.key.continue')],['ESC',T('ui.key.back')]])}
   </div>`);
   const cards=[...el.querySelectorAll('.card')];let sel=fake?1:0;
   const paint=()=>cards.forEach((c,i)=>c.classList.toggle('sel',i===sel));paint();
   return {el,key(e){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       const n=e.key==='ArrowLeft'?0:1;
-      if(n===1&&d.sys){shake(cards[1]);toast('⛔ REMISE À ZÉRO INTERDITE SUR LE DISQUE SYSTÈME',1);return}
-      if(n===0&&fake){shake(cards[0]);toast('⛔ NETTOYAGE SÉCURISÉ INTERDIT SUR UN VOLUME CONTREFAIT',1);return}
+      if(n===1&&d.sys){shake(cards[1]);toast(T('ui.toast.zero_system'),1);return}
+      if(n===0&&fake){shake(cards[0]);toast(T('ui.toast.secure_fake'),1);return}
       if(n!==sel){sel=n;paint();sweep(cards[sel])}}
     else if(e.key==='Enter')go(CleanConfirm,{d,mode:sel?'full':'secure'});
     else if(e.key==='Escape')go(CleanPick);
@@ -700,25 +723,25 @@ function CleanMode(d){
 function CleanConfirm({d,mode}){
   const full=mode==='full';let typed='';
   const el=h(`<div class="screen">
-    <div class="title-bar${full?' red':''}"><div class="t"><b>CONFIRMATION</b> // ${full?'REMISE À ZÉRO':'NETTOYAGE SÉCURISÉ'}</div><div class="crumb">ANUBIS ▸ NETTOYER ▸ ${d.id} ▸ ${full?'COMPLET':'SÉCURISÉ'}</div></div>
+    <div class="title-bar${full?' red':''}"><div class="t"><b>${T('ui.confirm.title')}</b> // ${T(full?'ui.confirm.zeroing':'ui.confirm.secure_cleaning')}</div><div class="crumb">ANUBIS ▸ ${T('ui.menu.clean')} ▸ ${d.id} ▸ ${T(full?'ui.clean.full':'ui.clean.secure')}</div></div>
     <div class="panel confirm${full?' result bad':''}">
-      <div class="ph"><span>${full?'ACTION IRRÉVERSIBLE':'RÉCAPITULATIF'}</span><span>${d.id}</span></div>
+      <div class="ph"><span>${T(full?'ui.confirm.irreversible':'ui.confirm.summary')}</span><span>${d.id}</span></div>
       <div class="big">${d.name}</div>
-      <div class="kv" style="margin:10px 0"><span>VOLUME</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>ZONE</span><b>${full?(d.legit==='fake'?'≈ '+d.real+' réels (contrefait)':'disque entier'):d.free+' d\'espace libre'}</b><span>FICHIERS EXISTANTS</span><b class="${full?'c-bad':'c-ok'}">${full?'détruits':'intacts'}</b><span>DURÉE ESTIMÉE</span><b>${eta((full?(d.legit==='fake'?31.9:d.gb):d.freeGb)/d.rate)}</b></div>
-      ${full?`<div style="color:#ffb3c8;margin-bottom:10px">Toutes les données de ce disque seront détruites, partitions comprises. Aucun logiciel de récupération ne pourra les retrouver.</div>
-      <div style="letter-spacing:.14em;font-size:10.5px;margin-bottom:6px">TAPEZ <span style="color:#fff">${d.id}</span> POUR CONFIRMER</div>
+      <div class="kv" style="margin:10px 0"><span>${T('ui.confirm.volume')}</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>${T('ui.confirm.zone')}</span><b>${full?(d.legit==='fake'?T('ui.confirm.zone_fake',{real:d.real}):T('ui.confirm.zone_whole')):T('ui.confirm.zone_free',{free:d.free})}</b><span>${T('ui.confirm.existing_files')}</span><b class="${full?'c-bad':'c-ok'}">${T(full?'ui.clean.destroyed':'ui.confirm.intact')}</b><span>${T('ui.confirm.eta')}</span><b>${eta((full?(d.legit==='fake'?31.9:d.gb):d.freeGb)/d.rate)}</b></div>
+      ${full?`<div style="color:#ffb3c8;margin-bottom:10px">${T('ui.confirm.full_warning')}</div>
+      <div style="letter-spacing:.14em;font-size:10.5px;margin-bottom:6px">${T('ui.confirm.type_to_confirm',{id:`<span style="color:#fff">${d.id}</span>`})}</div>
       <div><span class="inp"><span id="typed" data-ns></span><span class="caret">█</span></span></div>`:
-      `<div style="color:#9fc8d1">Seuls les blocs non alloués seront réécrits. Le volume reste utilisable pendant et après l'opération.</div>`}
+      `<div style="color:#9fc8d1">${T('ui.confirm.secure_note')}</div>`}
     </div>
-    ${keys(full?[['A-Z','SAISIR'],['⏎','EFFACER'],['ESC','ANNULER']]:[['⏎','LANCER'],['ESC','ANNULER']])}
+    ${keys(full?[['A-Z',T('ui.key.type')],['⏎',T('ui.key.erase')],['ESC',T('ui.key.cancel')]]:[['⏎',T('ui.key.start')],['ESC',T('ui.key.cancel')]])}
   </div>`);
   return {el,key(e){
     if(e.key==='Escape')return go(CleanMode,d);
-    if(e.key==='Enter'&&d.live){shake($('.confirm',el));toast('EFFACEMENT RÉEL DÉSACTIVÉ DANS CETTE VERSION',1);return}
+    if(e.key==='Enter'&&d.live){shake($('.confirm',el));toast(T('ui.toast.live_wipe_disabled'),1);return}
     if(!full){if(e.key==='Enter')go(Wipe,{d,mode});return}
     const box=$('.confirm',el);
     if(e.key==='Backspace')typed=typed.slice(0,-1);
-    else if(e.key==='Enter'){if(typed===d.id)return go(Wipe,{d,mode});shake(box);toast('✕ SAISIE INCORRECTE — EFFACEMENT ANNULÉ',1);typed=''}
+    else if(e.key==='Enter'){if(typed===d.id)return go(Wipe,{d,mode});shake(box);toast(T('ui.toast.wrong_input'),1);typed=''}
     else if(e.key.length===1&&typed.length<16)typed+=e.key;
     $('#typed',el).textContent=typed;
   }};
@@ -730,23 +753,23 @@ function Wipe({d,mode}){
   const full=mode==='full',COLS=80,ROWS=48,N=COLS*ROWS;
   const target=full?(d.legit==='fake'?31.9:d.gb):d.freeGb;
   const el=h(`<div class="screen">
-    <div class="title-bar${full?' red':''}"><div class="t"><b>${full?'REMISE À ZÉRO':'NETTOYAGE SÉCURISÉ'}</b> // EN COURS</div><div class="crumb">${d.id} · ${d.name} · SIMULATION ACCÉLÉRÉE</div></div>
+    <div class="title-bar${full?' red':''}"><div class="t"><b>${T(full?'ui.confirm.zeroing':'ui.confirm.secure_cleaning')}</b> // ${T('ui.wipe.running')}</div><div class="crumb">${d.id} · ${d.name} · ${T('ui.wipe.simulated')}</div></div>
     <div class="split">
-      <div class="panel gridbox"><div class="ph"><span>CARTE DES BLOCS</span><span>${full?'TOUS LES SECTEURS':'BLOCS LIBRES UNIQUEMENT'}</span></div><canvas class="pop"></canvas></div>
+      <div class="panel gridbox"><div class="ph"><span>${T('ui.wipe.map')}</span><span>${T(full?'ui.wipe.all_sectors':'ui.wipe.free_only')}</span></div><canvas class="pop"></canvas></div>
       <div class="panel">
-        <div class="ph"><span>PROGRESSION</span><span id="w-pct">0 %</span></div>
-        <div class="phase" id="w-phase">ÉCRITURE 0x00</div>
+        <div class="ph"><span>${T('ui.wipe.progress')}</span><span id="w-pct">0 %</span></div>
+        <div class="phase" id="w-phase">${T('ui.wipe.writing')}</div>
         <div class="bar" style="height:10px"><i id="w-bar" style="width:0;${full?'background:#ff2a6d;box-shadow:0 0 10px #ff2a6d':''}"></i></div>
         <div class="kv" style="margin-top:18px">
-          <span>ÉCRIT</span><b id="w-done">0 GB</b><span>CIBLE</span><b>${target} GB</b>
-          <span>DÉBIT</span><b id="w-rate">—</b><span>RESTANT (RÉEL)</span><b id="w-eta">—</b>
-          <span>FICHIERS</span><b class="${full?'c-bad':'c-ok'}">${full?'en destruction':'intacts'}</b>
+          <span>${T('ui.wipe.written')}</span><b id="w-done">0 GB</b><span>${T('ui.clean.target')}</span><b>${target} GB</b>
+          <span>${T('ui.wipe.rate')}</span><b id="w-rate">—</b><span>${T('ui.wipe.remaining')}</span><b id="w-eta">—</b>
+          <span>${T('ui.clean.files')}</span><b class="${full?'c-bad':'c-ok'}">${T(full?'ui.wipe.being_destroyed':'ui.confirm.intact')}</b>
         </div>
-        <div class="legend"><span><i style="background:rgba(25,243,255,.3)"></i>${full?'DONNÉES':'LIBRE (RÉSIDUS)'}</span>${full?'':'<span><i style="background:#2b6bff"></i>FICHIER — IGNORÉ</span>'}<span><i style="background:#3dff9a"></i>À ZÉRO</span></div>
+        <div class="legend"><span><i style="background:rgba(25,243,255,.3)"></i>${T(full?'ui.wipe.legend_data':'ui.wipe.legend_free')}</span>${full?'':`<span><i style="background:#2b6bff"></i>${T('ui.wipe.legend_skipped')}</span>`}<span><i style="background:#3dff9a"></i>${T('ui.wipe.legend_zeroed')}</span></div>
       </div>
     </div>
     <div id="res"></div>
-    ${keys([['ESC','ANNULER']])}
+    ${keys([['ESC',T('ui.key.cancel')]])}
   </div>`);
   const cv=$('canvas',el),g=cv.getContext('2d'),cells=new Uint8Array(N),glow=new Float32Array(N);
   // 0 free/residue · 1 used (skipped) · 2 zeroed
@@ -780,27 +803,27 @@ function Wipe({d,mode}){
       set('w-done',(p*target).toFixed(1)+' GB');set('w-rate',r>=1?r.toFixed(2)+' GB/s':(r*1000).toFixed(0)+' MB/s');set('w-eta',eta((1-p)*target/r));
       await new Promise(requestAnimationFrame);
     }
-    set('w-phase','VÉRIFICATION PAR ÉCHANTILLONNAGE');
+    set('w-phase',T('ui.wipe.sampling'));
     for(let r=0;r<ROWS;r++){if(!s.alive)return;verify=r;await sleep(32)}
-    verify=-1;done=true;set('w-phase','TERMINÉ');set('w-eta','0 s');
+    verify=-1;done=true;set('w-phase',T('ui.wipe.done'));set('w-eta','0 s');
     const res=$('#res',el);
-    res.innerHTML=`<div class="panel result good"><div class="rt">✓ ${full?'DISQUE REMIS À ZÉRO':'ESPACE LIBRE ASSAINI'}</div>${target} GB écrasés · vérification : 0 secteur résiduel. ${full?'Le disque est vierge et peut être revendu.':'Les fichiers supprimés ne sont plus récupérables ; vos fichiers sont intacts.'}</div>`;
+    res.innerHTML=`<div class="panel result good"><div class="rt">${T(full?'ui.wipe.full_title':'ui.wipe.secure_title')}</div>${T('ui.wipe.result',{n:target})} ${T(full?'ui.wipe.full_tail':'ui.wipe.secure_tail')}</div>`;
     decorate(res);burst();scrambleAll(res,60,12,300);
-    $('.keys',el).innerHTML='<span><kbd>⏎</kbd>MENU PRINCIPAL</span>';
+    $('.keys',el).outerHTML=keys([['⏎',T('ui.key.main_menu')]]);
   };
-  s.key=e=>{if(done&&(e.key==='Enter'||e.key==='Escape'))go(Menu);else if(!done&&e.key==='Escape')toast('ANNULATION — NON IMPLÉMENTÉE DANS LA DÉMO')};
+  s.key=e=>{if(done&&(e.key==='Enter'||e.key==='Escape'))go(Menu);else if(!done&&e.key==='Escape')toast(T('ui.toast.cancel_demo'))};
   return s;
 }
 
 /* =================================================================== SHUTDOWN */
 function Shutdown(){
   const el=h(`<div class="screen boot">
-    <div class="boot-log" id="sd"><div class="hd">FERMETURE DE SESSION</div></div>
+    <div class="boot-log" id="sd"><div class="hd">${T('ui.shutdown.title')}</div></div>
   </div>`);
   const s={el};
   s.ready=async()=>{
-    for(const [t,st] of [['démontage des volumes','OK'],['libération des verrous disque','OK'],['purge des tampons mémoire','OK'],['session A7F3-09','TERMINÉE']]){
-      const l=h(`<div>${t} <span class="c-dim">${'.'.repeat(36-t.length)}</span><span class="st c-ok">${st}</span></div>`);$('#sd',el).appendChild(l);scrambleAll(l,0,0,160);await sleep(110)}
+    for(const [t,st] of [[T('ui.shutdown.unmount'),'OK'],[T('ui.shutdown.locks'),'OK'],[T('ui.shutdown.buffers'),'OK'],[T('ui.shutdown.session',{id:'A7F3-09'}),T('ui.shutdown.ended')]]){
+      const l=h(`<div>${t} <span class="c-dim">${'.'.repeat(Math.max(3,36-t.length))}</span><span class="st c-ok">${st}</span></div>`);$('#sd',el).appendChild(l);scrambleAll(l,0,0,160);await sleep(110)}
     await sleep(150);document.body.classList.add('off');await sleep(480);
     if(TAURI)return TAURI.window.getCurrentWindow().close();
     $('#offmsg').style.display='flex';
@@ -808,7 +831,7 @@ function Shutdown(){
   return s;
 }
 
-go(Boot);
+strings.then(()=>go(Boot));
 </script>
 </body>
 </html>

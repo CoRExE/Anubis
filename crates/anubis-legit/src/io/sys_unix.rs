@@ -1,3 +1,4 @@
+use anubis_i18n::t;
 use anyhow::{Context, Result};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -31,7 +32,7 @@ impl DeviceImpl {
                 // EBUSY = 16 (Resource busy)
                 #[cfg(target_os = "macos")]
                 {
-                    tracing::warn!("{}", crate::i18n::Msg::MacosUnmountWarn.get());
+                    tracing::warn!("{}", t!("legit.io.macos_unmount.warn"));
                     // diskutil uses /dev/diskX, not /dev/rdiskX
                     let base_path = path.replace("rdisk", "disk");
                     let status = std::process::Command::new("diskutil")
@@ -40,21 +41,21 @@ impl DeviceImpl {
                         .context("Failed to execute diskutil command")?;
 
                     if status.success() {
-                        tracing::info!("{}", crate::i18n::Msg::MacosUnmountSuccess.get());
-                        options
-                            .open(path)
-                            .with_context(|| crate::i18n::macos_unmount_error_open(path))?
+                        tracing::info!("{}", t!("legit.io.macos_unmount.success"));
+                        options.open(path).with_context(|| {
+                            t!("legit.io.macos_unmount.reopen_failed", path = path)
+                        })?
                     } else {
                         return Err(e)
-                            .context(crate::i18n::macos_unmount_error_dismount(&base_path));
+                            .context(t!("legit.io.macos_unmount.failed", path = base_path));
                     }
                 }
                 #[cfg(not(target_os = "macos"))]
                 {
-                    return Err(e).context(crate::i18n::Msg::UnixLockBusy.get());
+                    return Err(e).context(t!("legit.io.device_busy"));
                 }
             }
-            Err(e) => return Err(e).with_context(|| crate::i18n::unix_open_error_sudo(path)),
+            Err(e) => return Err(e).with_context(|| t!("legit.io.unix_open_failed", path = path)),
         };
 
         #[cfg(target_os = "macos")]
@@ -64,7 +65,7 @@ impl DeviceImpl {
             let res = unsafe { libc::fcntl(fd, libc::F_NOCACHE, 1) };
             if res == -1 {
                 return Err(std::io::Error::last_os_error())
-                    .context(crate::i18n::Msg::MacosFNoCacheError.get());
+                    .context(t!("legit.io.macos_nocache_failed"));
             }
         }
 

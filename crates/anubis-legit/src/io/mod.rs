@@ -1,3 +1,4 @@
+use anubis_i18n::t;
 use anyhow::Result;
 use std::alloc::{Layout, alloc, dealloc};
 use std::ptr::NonNull;
@@ -68,7 +69,7 @@ impl BlockDevice {
     /// Reads a sector into the aligned buffer.
     pub fn read_sector(&mut self, offset: u64, buffer: &mut AlignedBuffer) -> Result<()> {
         if buffer.as_slice().len() % self.sector_size != 0 {
-            anyhow::bail!("{}", crate::i18n::Msg::IoSectorSizeMultipleError.get());
+            anyhow::bail!("{}", t!("legit.io.sector_multiple"));
         }
         self.inner.read_sector(offset, buffer)
     }
@@ -76,7 +77,7 @@ impl BlockDevice {
     /// Writes the aligned buffer content to the sector.
     pub fn write_sector(&mut self, offset: u64, buffer: &AlignedBuffer) -> Result<()> {
         if buffer.as_slice().len() % self.sector_size != 0 {
-            anyhow::bail!("{}", crate::i18n::Msg::IoSectorSizeMultipleError.get());
+            anyhow::bail!("{}", t!("legit.io.sector_multiple"));
         }
         self.inner.write_sector(offset, buffer)
     }

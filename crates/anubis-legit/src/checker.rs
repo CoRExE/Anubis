@@ -1,5 +1,5 @@
-use crate::i18n::{self, Msg};
 use crate::io::{AlignedBuffer, BlockDevice};
+use anubis_i18n::t;
 use anyhow::Result;
 use fastrand::Rng;
 
@@ -51,10 +51,10 @@ pub fn run_spot_check(
     let sector_size = device.sector_size as u64;
 
     if capacity == 0 {
-        anyhow::bail!("{}", Msg::CheckerZeroCapacity.get());
+        anyhow::bail!("{}", t!("legit.check.zero_capacity"));
     }
     if num_points == 0 {
-        anyhow::bail!("{}", Msg::UiNumPointsMinError.get());
+        anyhow::bail!("{}", t!("legit.check.points_min"));
     }
 
     let mut report = Report {
@@ -178,7 +178,10 @@ pub fn run_spot_check(
                 .write_sector(point.offset, &point.original_buf)
                 .is_err()
         {
-            tracing::error!("{}", i18n::checker_restore_failed(point.offset));
+            tracing::error!(
+                "{}",
+                t!("legit.check.restore_failed", offset = point.offset)
+            );
             failed = true;
         }
         on_event(CheckEvent::Restored {

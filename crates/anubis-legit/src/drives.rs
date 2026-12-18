@@ -1,4 +1,4 @@
-use crate::i18n::Msg;
+use anubis_i18n::t;
 
 #[derive(Clone, Debug)]
 pub struct DriveInfo {
@@ -66,19 +66,26 @@ fn list_platform_drives() -> Vec<DriveInfo> {
                 let path = format!("\\\\.\\{device_id}");
 
                 let location = if drive_type == "2" {
-                    Msg::LocationUsb.get()
+                    t!("legit.drives.location.usb")
                 } else {
-                    Msg::LocationInternal.get()
+                    t!("legit.drives.location.internal")
                 };
                 let display_name = if volume_name.is_empty() {
-                    crate::i18n::drive_display_name_lecteur(location, device_id, size_gb, &path)
+                    t!(
+                        "legit.drives.name.windows",
+                        location = location,
+                        device_id = device_id,
+                        size_gb = format!("{size_gb:.1}"),
+                        path = path
+                    )
                 } else {
-                    crate::i18n::drive_display_name_lecteur_volume(
-                        location,
-                        device_id,
-                        volume_name,
-                        size_gb,
-                        &path,
+                    t!(
+                        "legit.drives.name.windows_volume",
+                        location = location,
+                        device_id = device_id,
+                        volume_name = volume_name,
+                        size_gb = format!("{size_gb:.1}"),
+                        path = path
                     )
                 };
 
@@ -103,7 +110,11 @@ fn list_platform_drives() -> Vec<DriveInfo> {
             let path = format!("\\\\.\\{}:", letter as char);
             if std::fs::File::open(&path).is_ok() {
                 drives.push(DriveInfo {
-                    display_name: crate::i18n::drive_display_name_simple(letter as char, &path),
+                    display_name: t!(
+                        "legit.drives.name.letter",
+                        letter = letter as char,
+                        path = path
+                    ),
                     path: path.clone(),
                     size_bytes: 0,
                     model: format!("{}:", letter as char),
@@ -143,17 +154,23 @@ fn list_platform_drives() -> Vec<DriveInfo> {
                 let name = if parts.len() > 1 {
                     parts[1..].join(" ")
                 } else {
-                    Msg::DriveUnknown.get().to_string()
+                    t!("legit.drives.unknown").to_string()
                 };
                 let path = format!("/dev/{}", parts[0]);
 
                 let location = if rm == "1" {
-                    Msg::LocationRemovable.get()
+                    t!("legit.drives.location.removable")
                 } else {
-                    Msg::LocationInternal.get()
+                    t!("legit.drives.location.internal")
                 };
                 drives.push(DriveInfo {
-                    display_name: crate::i18n::drive_display_name(location, &name, size_gb, &path),
+                    display_name: t!(
+                        "legit.drives.name",
+                        location = location,
+                        name = name,
+                        size_gb = format!("{size_gb:.1}"),
+                        path = path
+                    ),
                     path,
                     size_bytes,
                     model: name,
@@ -187,7 +204,7 @@ fn list_platform_drives() -> Vec<DriveInfo> {
                     let info_output = Command::new("diskutil").args(["info", path]).output();
                     if let Ok(info_out) = info_output {
                         let info_str = String::from_utf8_lossy(&info_out.stdout);
-                        let mut name = Msg::DriveUnknown.get().to_string();
+                        let mut name = t!("legit.drives.unknown").to_string();
                         let mut size_bytes: u64 = 0;
                         let mut is_external = false;
 
@@ -213,18 +230,19 @@ fn list_platform_drives() -> Vec<DriveInfo> {
                         // diskutil uses /dev/diskX paths rather than /dev/rdiskX
                         let rdisk_path = path.replace("/dev/disk", "/dev/rdisk");
                         let location = if is_external {
-                            Msg::LocationExternal.get()
+                            t!("legit.drives.location.external")
                         } else {
-                            Msg::LocationInternal.get()
+                            t!("legit.drives.location.internal")
                         };
                         let size_gb = size_bytes as f64 / 1_000_000_000.0;
 
                         drives.push(DriveInfo {
-                            display_name: crate::i18n::drive_display_name(
-                                location,
-                                &name,
-                                size_gb,
-                                &rdisk_path,
+                            display_name: t!(
+                                "legit.drives.name",
+                                location = location,
+                                name = name,
+                                size_gb = format!("{size_gb:.1}"),
+                                path = rdisk_path
                             ),
                             path: rdisk_path,
                             size_bytes,

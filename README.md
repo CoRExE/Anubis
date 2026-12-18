@@ -18,7 +18,7 @@ cargo run -p anubis-legit               # la CLI DiskLegit (sudo pour un vrai te
 cargo run -p anubis-legit --example list_drives
 ```
 
-Le dossier `app/ui` s'ouvre aussi dans un navigateur : sans Tauri, l'interface passe en mode démo.
+L'interface s'ouvre aussi dans un navigateur, en mode démo : servez la racine du dépôt (`python3 -m http.server`) puis ouvrez `/app/ui/` (`?lang=fr` pour le français). Les textes viennent de `crates/anubis-i18n/locales`.
 
 ## Clavier
 
