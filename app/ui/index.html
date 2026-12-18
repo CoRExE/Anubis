@@ -204,20 +204,44 @@ const stage=$('#stage');
 let LANG='en',STR={},EN={},PLURAL=new Intl.PluralRules('en');
 const T=(k,v)=>{let s=STR[k]??EN[k]??k;if(v)for(const n in v)s=s.replaceAll(`{${n}}`,v[n]);return s};
 const TN=(k,n,v)=>T(`${k}.${PLURAL.select(n)==='one'?'one':'other'}`,{n,...v});
+/* English unless the user chose otherwise. In Tauri the choice lives in Rust (a file in the
+   config dir); in the browser demo, ?lang=fr, else localStorage. The system language is not used. */
+const LANGS=['en','fr'],LANG_KEY='anubis.lang';
+const fetchCatalog=l=>fetch(`../../crates/anubis-i18n/locales/${l}.json`).then(r=>r.json());   // browser: serve the repository root
+function applyCatalog(lang,strings,fallback){
+  LANG=lang;STR=strings;EN=fallback;
+  document.documentElement.lang=LANG;PLURAL=new Intl.PluralRules(LANG);
+  $('#offmsg').textContent=T('ui.restart');
+}
 async function loadStrings(){
   try{
-    if(window.__TAURI__){const c=await window.__TAURI__.core.invoke('i18n_catalog');LANG=c.lang;STR=JSON.parse(c.strings);EN=JSON.parse(c.fallback)}
-    else{ // browser demo: ?lang=fr, else the browser language; serve the repository root
-      const want=(new URLSearchParams(location.search).get('lang')||navigator.language||'en').toLowerCase();
-      LANG=want.startsWith('fr')?'fr':'en';
-      const get=l=>fetch(`../../crates/anubis-i18n/locales/${l}.json`).then(r=>r.json());
-      EN=await get('en');STR=LANG==='en'?EN:await get(LANG);
+    if(window.__TAURI__){const c=await window.__TAURI__.core.invoke('i18n_catalog');applyCatalog(c.lang,JSON.parse(c.strings),JSON.parse(c.fallback))}
+    else{
+      let want=new URLSearchParams(location.search).get('lang');
+      try{want=want||localStorage.getItem(LANG_KEY)}catch{}
+      const lang=LANGS.includes(want)?want:'en',en=await fetchCatalog('en');
+      applyCatalog(lang,lang==='en'?en:await fetchCatalog(lang),en);
     }
   }catch(err){console.error('[anubis] string catalog unavailable',err)}
-  document.documentElement.lang=LANG;PLURAL=new Intl.PluralRules(LANG);
-  $('#hudstat').textContent=T('ui.hud.probing');$('#offmsg').textContent=T('ui.restart');
+  $('#hudstat').textContent=T('ui.hud.probing');
 }
 const strings=loadStrings();
+/* Switches to the next language and saves the choice. Resolves to false when it holds
+   for this session only. */
+async function switchLanguage(){
+  const next=LANGS[(LANGS.indexOf(LANG)+1)%LANGS.length];
+  let saved=true;
+  if(TAURI){const r=await TAURI.core.invoke('set_language',{code:next});saved=r.saved;
+    applyCatalog(r.catalog.lang,JSON.parse(r.catalog.strings),JSON.parse(r.catalog.fallback))}
+  else{applyCatalog(next,next==='en'?EN:await fetchCatalog(next),EN);
+    try{localStorage.setItem(LANG_KEY,next)}catch{saved=false}}
+  // Disk texts are built in the active language: rebuild them, keeping what was verified.
+  const relabel=(old,fresh)=>{const legit=Object.fromEntries((old||[]).map(d=>[d.id,d.legit]));fresh.forEach(d=>d.legit=legit[d.id]??d.legit);return fresh};
+  DEMO_DISKS=relabel(DEMO_DISKS,demoDisks());
+  if(RAW_DRIVES)REAL_DISKS=relabel(REAL_DISKS,RAW_DRIVES.map(adaptDrive));
+  setMode(mode);
+  return saved;
+}
 
 /* ---------------- Demo data ---------------- */
 let DEMO_DISKS=[];
@@ -245,7 +269,7 @@ const state={menuSel:0,diskSel:1,cleanSel:1};
 /* ---------------- Host system (Tauri bridge) ---------------- */
 const TAURI=window.__TAURI__;
 if(!TAURI)document.body.classList.add('web');   // browser: simulated window
-let DISKS=[],REAL_DISKS=null,HOST=null,mode='demo';
+let DISKS=[],REAL_DISKS=null,RAW_DRIVES=null,HOST=null,mode='demo';
 const fmtBytes=b=>{const u=['B','KB','MB','GB','TB','PB'];let i=0;while(b>=1000&&i<u.length-1){b/=1000;i++}return (i?b.toFixed(b<10?2:b<100?1:0):b)+' '+u[i]};
 const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
 function adaptDrive(d){
@@ -255,7 +279,7 @@ function adaptDrive(d){
 }
 const probe=TAURI
   ?Promise.all([TAURI.core.invoke('list_drives'),TAURI.core.invoke('host_info')])
-     .then(([d,hst])=>{HOST=hst;REAL_DISKS=d.map(adaptDrive);if(REAL_DISKS.length)mode='real'})
+     .then(([d,hst])=>{HOST=hst;RAW_DRIVES=d;REAL_DISKS=d.map(adaptDrive);if(REAL_DISKS.length)mode='real'})
      .catch(err=>console.error('[anubis] drive probe failed',err))
   :Promise.resolve();
 function setMode(m){
@@ -482,7 +506,7 @@ function Menu(){
   const el=h(`<div class="screen menu">
     <div class="menu-head"><div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div><div class="sub">${T('ui.menu.tagline')}</div></div>
     <div class="menu-list">${items.map((it,i)=>`<div class="mi panel${it.danger?' danger':''}" data-i="${i}"><span class="mk">${it.k}</span><div><div class="mt">${it.t}</div><div class="md">${it.d}</div></div><span class="arrow">▸</span></div>`).join('')}</div>
-    ${keys([['↑↓',T('ui.key.navigate')],['⏎',T('ui.key.select')],['1-3',T('ui.key.direct')],...(REAL_DISKS&&REAL_DISKS.length?[['D',T(mode==='real'?'ui.mode.demo':'ui.mode.real_short')]]:[])])}
+    ${keys([['↑↓',T('ui.key.navigate')],['⏎',T('ui.key.select')],['1-3',T('ui.key.direct')],...(REAL_DISKS&&REAL_DISKS.length?[['D',T(mode==='real'?'ui.mode.demo':'ui.mode.real_short')]]:[]),['L',T('ui.key.language',{lang:LANG.toUpperCase()})]])}
   </div>`);
   const rows=[...el.querySelectorAll('.mi')];let sel=state.menuSel,locked=false;
   const paint=()=>rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));paint();
@@ -494,6 +518,9 @@ function Menu(){
     else if(e.key==='Enter'||e.key===' ')pick();
     else if(/^[1-3]$/.test(e.key)){move(+e.key-1);pick()}
     else if(e.key.toLowerCase()==='d'&&REAL_DISKS&&REAL_DISKS.length){setMode(mode==='real'?'demo':'real');toast(T(mode==='real'?'ui.toast.mode_real':'ui.toast.mode_demo'));go(Menu)}
+    else if(e.key.toLowerCase()==='l'&&!locked){locked=true;
+      switchLanguage().then(saved=>{toast(T(saved?'ui.toast.language':'ui.toast.language_unsaved'),!saved);go(Menu)})
+        .catch(err=>{locked=false;console.error('[anubis] language switch failed',err)})}
   }};
 }
 

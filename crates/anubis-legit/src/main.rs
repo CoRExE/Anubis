@@ -10,7 +10,7 @@ use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<()> {
     // Initialize the internationalization system
-    anubis_i18n::init_from_system();
+    anubis_i18n::init();
 
     // Initialize the logging system (tracing)
     let subscriber = FmtSubscriber::builder()

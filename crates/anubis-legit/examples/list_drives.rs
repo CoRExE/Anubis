@@ -1,7 +1,7 @@
 //! Lists the detected drives and the protected ones (OS / executable).
 //! `cargo run -p anubis-legit --example list_drives`
 fn main() {
-    anubis_i18n::init_from_system();
+    anubis_i18n::init();
     println!("protected: {:?}", anubis_legit::drives::protected_disks());
     for d in anubis_legit::drives::list_physical_drives() {
         println!(

@@ -21,15 +21,15 @@ cargo run -p anubis-legit               # the DiskLegit CLI (sudo for a real che
 cargo run -p anubis-legit --example list_drives
 ```
 
-The interface also opens in a browser, in demo mode: serve the repository root (`python3 -m http.server`), then open `/app/ui/` (`?lang=fr` for French). Its strings come from `crates/anubis-i18n/locales`.
+The interface also opens in a browser, in demo mode: serve the repository root (`python3 -m http.server`), then open `/app/ui/` (`?lang=fr` forces French). Its strings come from `crates/anubis-i18n/locales`.
 
 ## Keyboard
 
-`↑↓ ←→` navigate · `⏎` confirm · `Esc` back · `1-3` menu shortcuts · `D` (menu) live system / demo · `F3` frame counter
+`↑↓ ←→` navigate · `⏎` confirm · `Esc` back · `1-3` menu shortcuts · `D` (menu) live system / demo · `L` (menu) language · `F3` frame counter
 
 ## Language
 
-The interface and the messages are in English by default, and in French when the system is. `ANUBIS_LANG=fr` or `ANUBIS_LANG=en` forces the language.
+English by default, whatever the system language. Press `L` in the menu to switch to French; the choice is saved in `<config dir>/anubis/language` (`~/Library/Application Support` on macOS, `%APPDATA%` on Windows, `~/.config` on Linux) and also applies to the CLI. `ANUBIS_LANG=fr` or `ANUBIS_LANG=en` overrides it for one run. In the browser demo the choice is kept in the browser.
 
 ## Status
 

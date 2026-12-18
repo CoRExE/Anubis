@@ -50,7 +50,7 @@ Then run `disklegit.exe` in a terminal opened as **Administrator**.
 
 ## Language
 
-Messages are in English by default, and in French when the system is. `ANUBIS_LANG=fr` or `ANUBIS_LANG=en` forces the language.
+Messages are in English by default, whatever the system language. They follow the language chosen in the Anubis app (`L` in the menu); `ANUBIS_LANG=fr` or `ANUBIS_LANG=en` overrides it for one run.
 
 ## ⚠️ Safety warning
 

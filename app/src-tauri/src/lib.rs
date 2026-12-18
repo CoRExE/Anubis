@@ -88,13 +88,37 @@ fn i18n_catalog() -> Catalog {
     }
 }
 
+/// The result of a language switch.
+#[derive(Serialize)]
+struct Switched {
+    catalog: Catalog,
+    /// False when the choice could not be saved: it then lasts this session only.
+    saved: bool,
+}
+
+/// Switches the language now and saves the choice for the next launches.
+#[tauri::command]
+fn set_language(code: String) -> Result<Switched, String> {
+    let lang = anubis_i18n::Language::from_code(&code)
+        .ok_or_else(|| format!("unknown language: {code}"))?;
+    anubis_i18n::set_language(lang);
+    let saved = anubis_i18n::preference::save(lang)
+        .inspect_err(|e| eprintln!("[anubis] language not saved: {e}"))
+        .is_ok();
+    Ok(Switched {
+        catalog: i18n_catalog(),
+        saved,
+    })
+}
+
 pub fn run() {
-    anubis_i18n::init_from_system();
+    anubis_i18n::init();
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             list_drives,
             host_info,
-            i18n_catalog
+            i18n_catalog,
+            set_language
         ])
         .run(tauri::generate_context!())
         .expect("error while running Anubis");

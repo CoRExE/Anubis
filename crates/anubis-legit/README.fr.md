@@ -50,7 +50,7 @@ Ensuite, lancez `disklegit.exe` dans un terminal ouvert en tant qu'**Administrat
 
 ## Langue
 
-Les messages sont en anglais par défaut, en français si le système l'est. `ANUBIS_LANG=fr` ou `ANUBIS_LANG=en` force la langue.
+Les messages sont en anglais par défaut, quelle que soit la langue du système. Ils suivent la langue choisie dans l'application Anubis (`L` dans le menu) ; `ANUBIS_LANG=fr` ou `ANUBIS_LANG=en` l'outrepasse le temps d'un lancement.
 
 ## ⚠️ Avertissement de sécurité
 

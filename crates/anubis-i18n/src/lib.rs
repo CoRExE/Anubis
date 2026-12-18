@@ -4,8 +4,13 @@
 //! is a translation. A string missing from the active language falls back to
 //! English, then to its key. The UI reads the very same JSON files.
 //!
+//! The language is English unless the user chose otherwise: see [`init`] and
+//! [`preference`].
+//!
 //! Values may contain `{name}` placeholders, filled by [`t!`]. Format numbers
 //! before passing them (e.g. `format!("{size:.1}")`): the catalog does not.
+
+pub mod preference;
 
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -64,13 +69,13 @@ pub fn language() -> Language {
     }
 }
 
-/// Picks the language: `ANUBIS_LANG` if set to a known code, else the system
-/// locale (French if it is French, English otherwise).
-pub fn init_from_system() {
+/// Picks the language at start-up: `ANUBIS_LANG` if set to a known code, else
+/// the user's saved choice, else English. The system locale is not used.
+pub fn init() {
     let lang = std::env::var("ANUBIS_LANG")
         .ok()
         .and_then(|code| Language::from_code(&code))
-        .or_else(|| sys_locale::get_locale().and_then(|l| Language::from_code(&l)));
+        .or_else(preference::load);
     set_language(lang.unwrap_or_default());
 }
 
