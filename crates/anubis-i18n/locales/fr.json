@@ -1,4 +1,5 @@
 {
+  "helper.prompt": "Anubis a besoin des droits administrateur pour lire et écrire directement sur les disques.",
   "legit.cli.welcome.title": "=== Bienvenue dans DiskLegit ===",
   "legit.cli.welcome.subtitle": "L'outil de vérification d'intégrité de stockage non destructif.\n",
   "legit.cli.security.title": "=== AVERTISSEMENT DE SÉCURITÉ ===",

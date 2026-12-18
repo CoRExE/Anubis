@@ -16,6 +16,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 anubis-disk = { path = "../../crates/anubis-disk" }
+anubis-helper = { path = "../../crates/anubis-helper" }
 anubis-i18n = { path = "../../crates/anubis-i18n" }
 anubis-legit = { path = "../../crates/anubis-legit", default-features = false }
 

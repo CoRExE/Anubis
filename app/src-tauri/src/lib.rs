@@ -1,3 +1,7 @@
+use std::sync::{Arc, Mutex};
+
+use anubis_helper::{Helper, LaunchError};
+use anubis_i18n::t;
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -39,6 +43,40 @@ fn host_info() -> HostInfo {
         arch: std::env::consts::ARCH.to_string(),
         privileged,
     }
+}
+
+/// The privileged helper, started on first need and kept for the session.
+#[derive(Default)]
+struct HelperState(Arc<Mutex<Option<Helper>>>);
+
+/// Makes sure raw disk access is available, showing the system prompt the
+/// first time. Fails with `"denied"` when the user refuses, `"failed"` when
+/// the prompt or the helper could not start (the details go to the log).
+#[tauri::command]
+async fn request_privileges(state: tauri::State<'_, HelperState>) -> Result<(), String> {
+    let slot = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut helper = slot.lock().unwrap_or_else(|e| e.into_inner());
+        if helper.is_some() {
+            return Ok(());
+        }
+        match Helper::start(t!("helper.prompt")) {
+            Ok(h) => {
+                *helper = Some(h);
+                Ok(())
+            }
+            Err(LaunchError::Denied) => Err("denied".to_string()),
+            Err(LaunchError::Failed(detail)) => {
+                eprintln!("[anubis] helper failed to start: {detail}");
+                Err("failed".to_string())
+            }
+        }
+    })
+    .await
+    .map_err(|e| {
+        eprintln!("[anubis] helper launch task: {e}");
+        "failed".to_string()
+    })?
 }
 
 /// The UI's strings: the active language's catalog and the English one it falls back to.
@@ -85,11 +123,13 @@ fn set_language(code: String) -> Result<Switched, String> {
 pub fn run() {
     anubis_i18n::init();
     tauri::Builder::default()
+        .manage(HelperState::default())
         .invoke_handler(tauri::generate_handler![
             list_drives,
             host_info,
             i18n_catalog,
-            set_language
+            set_language,
+            request_privileges
         ])
         .run(tauri::generate_context!())
         .expect("error while running Anubis");
