@@ -45,6 +45,7 @@ dependencies = [
 name = "anubis"
 version = "0.1.0"
 dependencies = [
+ "anubis-disk",
  "anubis-i18n",
  "anubis-legit",
  "libc",

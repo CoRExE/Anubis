@@ -1,13 +1,61 @@
+use anubis_disk::Disk;
 use anubis_i18n::t;
-use anubis_legit::drives::{self, DriveInfo};
 use anyhow::{Context, Result};
 use inquire::{CustomType, Select, Text};
+
+/// The device to check: one from the list, or a path typed by hand.
+#[derive(Debug, Clone)]
+pub enum Target {
+    Disk(Disk),
+    Path(String),
+}
+
+impl Target {
+    pub fn path(&self) -> &str {
+        match self {
+            Target::Disk(d) => &d.path,
+            Target::Path(p) => p,
+        }
+    }
+}
 
 /// Application configuration generated from the user interface
 #[derive(Debug, Clone)]
 pub struct AppConfig {
-    pub target_device: String,
+    pub target: Target,
     pub num_points: u32,
+}
+
+/// One line of the device menu.
+struct Choice {
+    label: String,
+    disk: Option<Disk>,
+}
+
+impl std::fmt::Display for Choice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
+fn label(d: &Disk) -> String {
+    let location = if d.removable {
+        t!("legit.drives.location.removable")
+    } else {
+        t!("legit.drives.location.internal")
+    };
+    let name = if d.model.is_empty() {
+        t!("legit.drives.unknown").to_string()
+    } else {
+        d.model.clone()
+    };
+    t!(
+        "legit.drives.name",
+        location = location,
+        name = name,
+        size_gb = format!("{:.1}", d.size_bytes as f64 / 1_000_000_000.0),
+        path = d.path
+    )
 }
 
 /// Launches the interactive menu to configure the application
@@ -15,39 +63,42 @@ pub fn run_interactive_menu() -> Result<AppConfig> {
     println!("{}", t!("legit.cli.welcome.title"));
     println!("{}", t!("legit.cli.welcome.subtitle"));
 
-    let mut drives_list = drives::list_physical_drives();
-    if drives_list.is_empty() {
+    let disks = anubis_disk::list_disks();
+    if disks.is_empty() {
         tracing::warn!("{}", t!("legit.cli.no_drives"));
         tracing::warn!("{}", t!("legit.cli.check_privileges"));
     }
 
-    // Add manual custom input option at the end
-    drives_list.push(DriveInfo {
-        display_name: t!("legit.cli.manual_entry.option").to_string(),
-        path: "manuel".to_string(),
-        size_bytes: 0,
-        model: String::new(),
-        removable: false,
-        system: false,
+    let mut choices: Vec<Choice> = disks
+        .into_iter()
+        .map(|d| Choice {
+            label: label(&d),
+            disk: Some(d),
+        })
+        .collect();
+    choices.push(Choice {
+        label: t!("legit.cli.manual_entry.option").to_string(),
+        disk: None,
     });
 
-    let selected_drive = Select::new(t!("legit.cli.select_device.prompt"), drives_list)
+    let selected = Select::new(t!("legit.cli.select_device.prompt"), choices)
         .with_help_message(t!("legit.cli.select_device.help"))
         .prompt()
         .context(t!("legit.cli.select_device.cancel"))?;
 
-    if selected_drive.system {
-        anyhow::bail!("{}", t!("legit.cli.system_disk_refused"));
-    }
-
-    let mut device_path = selected_drive.path.clone();
-    let size_bytes = selected_drive.size_bytes;
-
-    if device_path == "manuel" {
-        device_path = Text::new(t!("legit.cli.manual_entry.prompt"))
-            .prompt()
-            .context(t!("legit.cli.manual_entry.cancel"))?;
-    }
+    let (target, size_bytes) = match selected.disk {
+        Some(d) if d.system => anyhow::bail!("{}", t!("legit.cli.system_disk_refused")),
+        Some(d) => {
+            let size = d.size_bytes;
+            (Target::Disk(d), size)
+        }
+        None => {
+            let path = Text::new(t!("legit.cli.manual_entry.prompt"))
+                .prompt()
+                .context(t!("legit.cli.manual_entry.cancel"))?;
+            (Target::Path(path), 0)
+        }
+    };
 
     // Recommended points calculation:
     // Target approximately 4 verification points per GB (roughly 250 MB apart),
@@ -75,8 +126,5 @@ pub fn run_interactive_menu() -> Result<AppConfig> {
         anyhow::bail!("{}", t!("legit.check.points_min"));
     }
 
-    Ok(AppConfig {
-        target_device: device_path,
-        num_points,
-    })
+    Ok(AppConfig { target, num_points })
 }

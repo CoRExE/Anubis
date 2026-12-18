@@ -33,7 +33,7 @@ fn short_id(path: &str) -> String {
 
 #[tauri::command]
 async fn list_drives() -> Vec<Drive> {
-    anubis_legit::drives::list_physical_drives()
+    anubis_disk::list_disks()
         .into_iter()
         .map(|d| Drive {
             id: short_id(&d.path),
