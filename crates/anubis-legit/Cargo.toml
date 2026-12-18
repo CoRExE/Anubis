@@ -18,6 +18,7 @@ default = ["cli"]
 cli = ["dep:indicatif", "dep:inquire", "dep:tracing-subscriber"]
 
 [dependencies]
+anubis-disk = { path = "../anubis-disk" }
 anubis-i18n = { path = "../anubis-i18n" }
 anyhow = "1.0.102"
 fastrand = "2.4.1"

@@ -53,6 +53,8 @@
   "legit.io.macos_nocache_failed": "Impossible d'activer F_NOCACHE sur macOS",
   "legit.io.windows_open_failed": "Impossible d'ouvrir le périphérique {path}. Vérifiez vos privilèges (Administrateur).",
   "legit.io.windows_size_failed": "Échec de DeviceIoControl (IOCTL_DISK_GET_LENGTH_INFO): {error}",
+  "legit.io.system_disk": "{path} héberge le système ou ce programme : refusé.",
+  "legit.io.windows_lock_failed": "Impossible de verrouiller le volume {path} ({error}). Fermez les programmes qui l'utilisent et réessayez.",
   "legit.drives.location.usb": "[USB/Amovible]",
   "legit.drives.location.removable": "[Amovible/USB]",
   "legit.drives.location.external": "[Externe/USB]",

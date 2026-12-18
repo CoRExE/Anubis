@@ -73,6 +73,7 @@ dependencies = [
 name = "anubis-legit"
 version = "0.2.0"
 dependencies = [
+ "anubis-disk",
  "anubis-i18n",
  "anyhow",
  "fastrand",
