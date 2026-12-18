@@ -2,20 +2,21 @@ name: CI
 run-name: >-
   CI · ${{ github.event_name == 'pull_request' && format('PR #{0} · {1} → {2}', github.event.number, github.head_ref, github.base_ref) || github.ref_name }}
 
-# Runs on pull requests to main, on main itself, and on demand.
-# Documentation-only changes do not trigger it.
+# Runs on pull requests to main and on demand. Documentation-only changes
+# do not trigger it.
+#
+# It does not run again on main after a merge: the pull request already
+# checked the same code. Anything that builds or publishes from main or
+# from a tag (the release workflow, M5) must therefore run this workflow
+# first, through workflow_call, and only build when it passes.
 on:
   pull_request:
     branches: [main]
     paths-ignore:
       - "**.md"
       - "docs/**"
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
