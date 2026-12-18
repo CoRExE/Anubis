@@ -27,6 +27,8 @@ L'interface s'ouvre aussi dans un navigateur, en mode démo : servez la racine d
 
 `↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo · `L` (menu) langue · `F3` compteur d'images
 
+## Langue
+
 Anglais par défaut, quelle que soit la langue du système. `L` dans le menu passe en français ; le choix est enregistré dans `<dossier de config>/anubis/language` (`~/Library/Application Support` sur macOS, `%APPDATA%` sur Windows, `~/.config` sur Linux) et vaut aussi pour la CLI. `ANUBIS_LANG=fr` ou `ANUBIS_LANG=en` l'outrepasse le temps d'un lancement. Dans la démo navigateur, le choix est gardé par le navigateur.
 
 ## État
