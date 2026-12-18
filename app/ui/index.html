@@ -290,6 +290,17 @@ function setMode(m){
 }
 const sysIds=()=>DISKS.filter(d=>d.sys).map(d=>d.id).join(', ')||T('ui.none');
 const realOnly=msg=>{toast(msg);return true};
+// Raw access to a disk of this machine needs administrator rights: the
+// first call shows the system prompt (Tauri only), then the helper stays.
+let privileged=false;
+async function requestPrivileges(){
+  if(privileged||HOST?.privileged)return true;
+  if(!TAURI){toast(T('ui.toast.priv_failed'),1);return false}
+  toast(T('ui.toast.priv_waiting'));
+  try{await TAURI.core.invoke('request_privileges');privileged=true;return true}
+  catch(e){toast(T(e==='denied'?'ui.toast.priv_denied':'ui.toast.priv_failed'),1);return false}
+}
+const verifyLive=()=>requestPrivileges().then(ok=>ok&&toast(T('ui.toast.verify_live')));
 // Disks are known once the strings (demo disks) and the probe (real disks) are in.
 const probed=Promise.all([strings,probe]).then(()=>{DEMO_DISKS=demoDisks();setMode(mode)});
 
@@ -468,7 +479,7 @@ const bootLines=()=>[
   [T('ui.boot.fs_hfs'),T('ui.boot.experimental'),'c-warn'],
   ['[cln ] anubis-clean','OK','c-ok'],
   [T('ui.boot.system_lock',{ids:sysIds()}),T('ui.boot.armed'),'c-bad'],
-  HOST&&!HOST.privileged?[T('ui.boot.raw_access'),T('ui.boot.not_root'),'c-warn']:[T('ui.boot.raw_access'),T('ui.boot.granted'),'c-ok'],
+  HOST&&!HOST.privileged?[T('ui.boot.raw_access'),T('ui.boot.on_request'),'c-cy']:[T('ui.boot.raw_access'),T('ui.boot.granted'),'c-ok'],
   [T('ui.boot.scan'),TN('ui.volumes',DISKS.length),'c-cy'],
 ];
 function Boot(){
@@ -562,7 +573,7 @@ function Explorer(){
     keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.open')],['V',T('ui.key.verify')],['ESC',T('ui.key.back')]],
     onEnter:d=>d.live?realOnly(T('ui.toast.explore_live')):go(Browser,d),back:Menu,
     onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast(T('ui.toast.verify_system'),1);shake($('#det'))}
-      else if(d.live)realOnly(T('ui.toast.verify_live'));else go(Legit,d)}}});
+      else if(d.live)verifyLive();else go(Legit,d)}}});
 }
 
 /* =================================================================== BROWSER */
@@ -710,7 +721,7 @@ function CleanPick(){
     keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.choose')],['ESC',T('ui.key.back')]],back:Menu,
     onEnter:d=>{
       if(d.legit!=='unk')return go(CleanMode,d);          // verified, or the system disk (protected otherwise)
-      if(d.live)return realOnly(T('ui.toast.verify_live'));
+      if(d.live)return verifyLive();
       toast(T('ui.toast.check_required'));
       go(Legit,{d,then:'clean'});
     }});

@@ -9,6 +9,7 @@ A disk intervention terminal: explore volumes the host OS cannot read, check tha
 | Folder | Role |
 |---|---|
 | `crates/anubis-disk` | Device model: disks, partitions, volumes, mount points and the system disk lock, on macOS, Linux and Windows |
+| `crates/anubis-helper` | Raw disk access with administrator rights, started through the system prompt ([why and how](docs/privileges.md)) |
 | `crates/anubis-i18n` | String catalog shared by the core and the UI (English first, French translation) |
 | `crates/anubis-legit` | Counterfeit drive detection (formerly DiskLegit): library + `disklegit` CLI |
 | `app/src-tauri` | Desktop app (Tauri 2, frameless window) |
@@ -20,6 +21,7 @@ A disk intervention terminal: explore volumes the host OS cannot read, check tha
 cargo run -p anubis                     # the app
 cargo run -p anubis-legit               # the DiskLegit CLI (sudo for a real check)
 cargo run -p anubis-disk --example list_disks   # disks, partitions and mount points
+cargo run -p anubis-helper --example raw_block -- read <disk>   # raw access through the system prompt
 ```
 
 The interface also opens in a browser, in demo mode: serve the repository root (`python3 -m http.server`), then open `/app/ui/` (`?lang=fr` forces French). Its strings come from `crates/anubis-i18n/locales`.
@@ -35,4 +37,5 @@ English by default, whatever the system language. Press `L` in the menu to switc
 ## Status
 
 - Real: the disk list with partitions, filesystems and mount points, and the system disk lock (the disk of the OS and the disk Anubis runs from, every partition included). The interface still shows only the disks themselves.
+- Real: administrator rights, asked through the system prompt the first time a disk of this machine needs raw access, once per session.
 - Simulated: exploring, the authenticity check from the interface, wiping.
