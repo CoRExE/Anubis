@@ -38,7 +38,7 @@ fn main() -> Result<()> {
         "{}",
         t!(
             "legit.cli.final_config.device",
-            device = config.target_device
+            device = config.target.path()
         )
     );
     println!(
@@ -47,7 +47,11 @@ fn main() -> Result<()> {
     );
 
     info!("{}", t!("legit.cli.opening_device"));
-    let mut device = match io::BlockDevice::open(&config.target_device) {
+    let opened = match &config.target {
+        ui::Target::Disk(disk) => io::BlockDevice::open_disk(disk),
+        ui::Target::Path(path) => io::BlockDevice::open(path),
+    };
+    let mut device = match opened {
         Ok(dev) => dev,
         Err(e) => {
             error!(

@@ -1,19 +1,5 @@
 use serde::Serialize;
 
-/// A physical drive as the UI sees it.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Drive {
-    /// Short identifier: disk2, sda, C:...
-    id: String,
-    path: String,
-    model: String,
-    size_bytes: u64,
-    removable: bool,
-    /// Hosts the OS or Anubis itself: full wipe is forbidden.
-    system: bool,
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct HostInfo {
@@ -24,26 +10,11 @@ struct HostInfo {
     privileged: bool,
 }
 
-fn short_id(path: &str) -> String {
-    path.trim_start_matches("\\\\.\\")
-        .trim_start_matches("/dev/r")
-        .trim_start_matches("/dev/")
-        .to_string()
-}
-
+/// Every disk of the machine with its partitions, volumes and mount points,
+/// serialized in camelCase for the UI (`sizeBytes`, `mountPoints`…).
 #[tauri::command]
-async fn list_drives() -> Vec<Drive> {
-    anubis_legit::drives::list_physical_drives()
-        .into_iter()
-        .map(|d| Drive {
-            id: short_id(&d.path),
-            path: d.path,
-            model: d.model,
-            size_bytes: d.size_bytes,
-            removable: d.removable,
-            system: d.system,
-        })
-        .collect()
+async fn list_drives() -> Vec<anubis_disk::Disk> {
+    anubis_disk::list_disks()
 }
 
 #[tauri::command]

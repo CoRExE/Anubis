@@ -66,6 +66,18 @@ impl BlockDevice {
         DeviceImpl::open(path)
     }
 
+    /// Opens a whole disk from the device list, refusing a system disk.
+    ///
+    /// On Windows every volume of the disk is locked and dismounted first,
+    /// and stays locked until the device is dropped: Windows refuses raw
+    /// writes to the sectors of a mounted volume.
+    pub fn open_disk(disk: &anubis_disk::Disk) -> Result<Self> {
+        if disk.system {
+            anyhow::bail!("{}", t!("legit.io.system_disk", path = disk.path));
+        }
+        DeviceImpl::open_disk(disk)
+    }
+
     /// Reads a sector into the aligned buffer.
     pub fn read_sector(&mut self, offset: u64, buffer: &mut AlignedBuffer) -> Result<()> {
         if buffer.as_slice().len() % self.sector_size != 0 {

@@ -12,7 +12,7 @@ Contrairement aux outils classiques qui écrivent sur l'intégralité du disque 
 * **Multiplateforme :** 
   * 🐧 **Linux** (Support natif de `/dev/sdX` et `/dev/nvmeX`)
   * 🍏 **macOS** (Support natif via `/dev/rdiskX`, avec démontage automatique)
-  * 🪟 **Windows** (Support natif via accès brut en ligne de commande aux volumes logiques `\\.\T:`, verrouillage `FSCTL_LOCK_VOLUME`)
+  * 🪟 **Windows** (Support natif via le disque physique `\\.\PhysicalDriveN`, après verrouillage et démontage de chacun de ses volumes avec `FSCTL_LOCK_VOLUME`)
 * **Interface intuitive :** Barres de progression, menus interactifs et rapports colorés.
 
 ## 🛠️ Comment ça marche ?

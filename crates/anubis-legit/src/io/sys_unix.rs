@@ -16,6 +16,10 @@ pub struct DeviceImpl {
 }
 
 impl DeviceImpl {
+    pub fn open_disk(disk: &anubis_disk::Disk) -> Result<BlockDevice> {
+        Self::open(&disk.path)
+    }
+
     pub fn open(path: &str) -> Result<BlockDevice> {
         let mut options = OpenOptions::new();
         options.read(true).write(true);

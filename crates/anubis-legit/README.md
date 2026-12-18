@@ -12,7 +12,7 @@ Unlike the usual tools, which write the whole disk (a destructive and very slow 
 * **Cross-platform:**
   * 🐧 **Linux** (native `/dev/sdX` and `/dev/nvmeX` support)
   * 🍏 **macOS** (native support through `/dev/rdiskX`, with automatic unmounting)
-  * 🪟 **Windows** (native support through raw command-line access to logical volumes `\\.\T:`, locked with `FSCTL_LOCK_VOLUME`)
+  * 🪟 **Windows** (native support through the physical drive `\\.\PhysicalDriveN`, after locking and dismounting each of its volumes with `FSCTL_LOCK_VOLUME`)
 * **Clear interface:** progress bars, interactive menus and coloured reports.
 
 ## 🛠️ How it works
