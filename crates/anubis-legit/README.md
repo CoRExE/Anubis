@@ -10,8 +10,8 @@ Unlike the usual tools, which write the whole disk (a destructive and very slow 
 * **Smart spot-checking:** checks a device's real capacity in seconds by writing only to strategic checkpoints.
 * **Non-destructive:** backs up each block's original content before the test and restores it right after. You keep your data.
 * **Cross-platform:**
-  * 🐧 **Linux** (native `/dev/sdX` and `/dev/nvmeX` support)
-  * 🍏 **macOS** (native support through `/dev/rdiskX`, with automatic unmounting)
+  * 🐧 **Linux** (native `/dev/sdX` and `/dev/nvmeX` support; mounted partitions are unmounted for the test and mounted back after)
+  * 🍏 **macOS** (native support through `/dev/rdiskX`; volumes are unmounted for the test and mounted back after)
   * 🪟 **Windows** (native support through the physical drive `\\.\PhysicalDriveN`, after locking and dismounting each of its volumes with `FSCTL_LOCK_VOLUME`)
 * **Clear interface:** progress bars, interactive menus and coloured reports.
 

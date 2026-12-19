@@ -9,15 +9,22 @@ use std::os::unix::fs::OpenOptionsExt;
 #[cfg(target_os = "macos")]
 use std::os::fd::AsRawFd;
 
+use super::unmount::Unmounted;
 use super::{AlignedBuffer, BlockDevice};
 
 pub struct DeviceImpl {
+    // Declared first, so that it is closed before the volumes are mounted back.
     file: File,
+    /// The disk's volumes, unmounted for as long as the device is open.
+    _unmounted: Option<Unmounted>,
 }
 
 impl DeviceImpl {
     pub fn open_disk(disk: &anubis_disk::Disk) -> Result<BlockDevice> {
-        Self::open(&disk.path)
+        let unmounted = Unmounted::disk(disk)?;
+        let mut device = Self::open(&disk.path)?;
+        device.inner._unmounted = Some(unmounted);
+        Ok(device)
     }
 
     pub fn open(path: &str) -> Result<BlockDevice> {
@@ -73,7 +80,10 @@ impl DeviceImpl {
             }
         }
 
-        let device = Self { file };
+        let device = Self {
+            file,
+            _unmounted: None,
+        };
 
         let sector_size = 4096; // Default to 4K sector size for modern Direct I/O compatibility
 
