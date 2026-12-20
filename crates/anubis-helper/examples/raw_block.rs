@@ -60,11 +60,15 @@ fn main() {
         }
         "rewrite" => {
             if let Response::Data { data } = ask(read()) {
-                ask(Request::Write {
+                let written = ask(Request::Write {
                     path: path.clone(),
                     offset,
                     data: data.clone(),
                 });
+                if written != Response::Written {
+                    println!("write refused: nothing was written");
+                    return;
+                }
                 if let Response::Data { data: again } = ask(read()) {
                     println!("unchanged after rewrite: {}", again == data);
                 }
