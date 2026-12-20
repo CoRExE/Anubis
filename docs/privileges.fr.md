@@ -36,7 +36,7 @@ Quoi qu'on lui demande, le helper :
 - ne lit et n'écrit que des blocs de 4 Kio alignés, 1 Mio au plus par requête ;
 - ouvre le disque en lecture seule pour lire : ni verrouillage, ni démontage.
 
-Les écritures passent par `anubis-legit`, qui verrouille et démonte les volumes du disque sous Windows.
+Les écritures passent par `anubis-legit`. La première écriture sur un disque démonte tous ses volumes (sous Windows, les verrouille et les démonte) ; le disque reste ensuite ouvert pour les écritures suivantes, et ses volumes sont remontés sur `release` ou à la fin de la session. Un volume utilisé, tenu ouvert par un programme, arrête l'écriture avec un message qui le nomme : rien n'est écrit.
 
 ## Options étudiées
 

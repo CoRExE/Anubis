@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped whenever a message changes shape.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// Offsets and lengths of raw access are multiples of this size: raw
 /// devices refuse unaligned access on macOS and Windows.
@@ -30,11 +30,17 @@ pub enum Request {
     /// Reads `len` bytes at `offset`.
     Read { path: String, offset: u64, len: u64 },
     /// Writes `data` (hexadecimal) at `offset`. Refused on a system disk.
+    ///
+    /// The first write unmounts the disk's volumes; the disk stays open and
+    /// unmounted for the next writes, until [`Request::Release`] or the end
+    /// of the session.
     Write {
         path: String,
         offset: u64,
         data: String,
     },
+    /// Closes a disk opened for writing and mounts its volumes back.
+    Release { path: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -48,6 +54,7 @@ pub enum Response {
         data: String,
     },
     Written,
+    Released,
     Error {
         code: ErrorCode,
         detail: String,
@@ -110,6 +117,13 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&resp).unwrap(),
             r#"{"status":"error","code":"not_allowed","detail":"system disk"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&Request::Release {
+                path: "/dev/sdb".into()
+            })
+            .unwrap(),
+            r#"{"op":"release","path":"/dev/sdb"}"#
         );
     }
 }

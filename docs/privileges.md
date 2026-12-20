@@ -36,7 +36,7 @@ Whatever it is asked, the helper:
 - only reads and writes aligned 4 KiB blocks, at most 1 MiB per request;
 - opens a disk read-only to read: no lock, no unmount.
 
-Writes go through `anubis-legit`, which locks and dismounts the disk's volumes on Windows.
+Writes go through `anubis-legit`. The first write to a disk unmounts all its volumes (on Windows, locks and dismounts them); the disk then stays open for the next writes, and its volumes are mounted back on `release` or when the session ends. A volume in use, held open by a program, stops the write with a message that names it: nothing is written.
 
 ## Options considered
 

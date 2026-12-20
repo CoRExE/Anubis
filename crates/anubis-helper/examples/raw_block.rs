@@ -8,7 +8,8 @@
 //!
 //! `<disk>` is a path from `cargo run -p anubis-disk --example list_disks`.
 //! `rewrite` reads a 4 KiB block and writes the same bytes back: it proves
-//! write access without changing the disk.
+//! write access without changing the disk. The disk's volumes are unmounted
+//! for the write and mounted back at the end.
 use anubis_helper::protocol::{BLOCK, Request, Response};
 use anubis_helper::{Helper, LaunchError};
 
@@ -59,14 +60,20 @@ fn main() {
         }
         "rewrite" => {
             if let Response::Data { data } = ask(read()) {
-                ask(Request::Write {
+                let written = ask(Request::Write {
                     path: path.clone(),
                     offset,
                     data: data.clone(),
                 });
+                if written != Response::Written {
+                    println!("write refused: nothing was written");
+                    return;
+                }
                 if let Response::Data { data: again } = ask(read()) {
                     println!("unchanged after rewrite: {}", again == data);
                 }
+                // Closes the disk and mounts its volumes back.
+                ask(Request::Release { path: path.clone() });
             }
         }
         other => eprintln!("unknown operation {other}"),

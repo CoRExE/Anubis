@@ -56,6 +56,8 @@
   "legit.io.windows_size_failed": "Échec de DeviceIoControl (IOCTL_DISK_GET_LENGTH_INFO): {error}",
   "legit.io.system_disk": "{path} héberge le système ou ce programme : refusé.",
   "legit.io.windows_lock_failed": "Impossible de verrouiller le volume {path} ({error}). Fermez les programmes qui l'utilisent et réessayez.",
+  "legit.io.unmount_failed": "Impossible de démonter {volume} ({mount_point}) : il est utilisé. Fermez les programmes qui l'utilisent et réessayez. Détails : {error}",
+  "legit.io.remount_failed": "Impossible de remonter {volume} ({error}). Débranchez puis rebranchez le disque.",
   "legit.drives.location.removable": "[Amovible/USB]",
   "legit.drives.location.internal": "[Interne]",
   "legit.drives.unknown": "Disque Inconnu",

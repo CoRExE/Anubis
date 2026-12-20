@@ -10,8 +10,8 @@ Contrairement aux outils classiques qui écrivent sur l'intégralité du disque 
 * **Spot-Checking Intelligent :** Vérifie la capacité réelle d'un périphérique en quelques secondes en écrivant uniquement sur des points de contrôle stratégiques.
 * **Non Destructif :** Sauvegarde le contenu original du bloc avant le test, et le restaure immédiatement après. Vous ne perdez pas vos données.
 * **Multiplateforme :** 
-  * 🐧 **Linux** (Support natif de `/dev/sdX` et `/dev/nvmeX`)
-  * 🍏 **macOS** (Support natif via `/dev/rdiskX`, avec démontage automatique)
+  * 🐧 **Linux** (Support natif de `/dev/sdX` et `/dev/nvmeX` ; les partitions montées sont démontées pour le test puis remontées)
+  * 🍏 **macOS** (Support natif via `/dev/rdiskX` ; les volumes sont démontés pour le test puis remontés)
   * 🪟 **Windows** (Support natif via le disque physique `\\.\PhysicalDriveN`, après verrouillage et démontage de chacun de ses volumes avec `FSCTL_LOCK_VOLUME`)
 * **Interface intuitive :** Barres de progression, menus interactifs et rapports colorés.
 

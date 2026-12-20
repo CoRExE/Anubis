@@ -1,5 +1,6 @@
 //! The privileged side: connects back to Anubis and serves its requests.
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 
 use anubis_disk::Disk;
@@ -9,6 +10,10 @@ use crate::protocol::{self, BLOCK, ErrorCode, Hello, MAX_LEN, Request, Response}
 use crate::transport;
 
 type Refusal = (ErrorCode, String);
+
+/// Disks opened for writing, by path: their volumes stay unmounted until
+/// they are released or the session ends.
+type Writers = HashMap<String, BlockDevice>;
 
 /// Runs the helper when the process was started as `<exe> --helper <endpoint> <token>`.
 ///
@@ -36,7 +41,8 @@ pub fn serve_from_args() -> Option<i32> {
 }
 
 /// Connects to Anubis, introduces itself, then answers requests until
-/// Anubis closes the channel.
+/// Anubis closes the channel. Disks still open for writing are then closed
+/// and their volumes mounted back.
 pub(crate) fn serve(endpoint: &str, token: &str) -> std::io::Result<()> {
     let stream = transport::connect(endpoint)?;
     let mut writer = stream.try_clone()?;
@@ -46,10 +52,11 @@ pub(crate) fn serve(endpoint: &str, token: &str) -> std::io::Result<()> {
     };
     send(&mut writer, &hello)?;
 
+    let mut writers = Writers::new();
     for line in BufReader::new(stream).lines() {
         let line = line?;
         let response = match serde_json::from_str::<Request>(&line) {
-            Ok(request) => handle(&request),
+            Ok(request) => handle(&request, &mut writers),
             Err(e) => error(ErrorCode::BadRequest, e.to_string()),
         };
         send(&mut writer, &response)?;
@@ -71,20 +78,26 @@ fn error(code: ErrorCode, detail: impl Into<String>) -> Response {
     }
 }
 
-fn handle(request: &Request) -> Response {
+fn handle(request: &Request, writers: &mut Writers) -> Response {
+    if let Request::Release { path } = request {
+        // Dropping the device closes it and mounts the volumes back.
+        writers.remove(path);
+        return Response::Released;
+    }
     let disks = anubis_disk::list_disks();
     let result = match request {
         Request::Probe { path } => check_disk(&disks, path, false).and_then(probe),
         Request::Read { path, offset, len } => check_range(*offset, *len)
             .and_then(|()| check_disk(&disks, path, false))
-            .and_then(|disk| read(disk, *offset, *len)),
+            .and_then(|disk| read(disk, writers, *offset, *len)),
         Request::Write { path, offset, data } => protocol::from_hex(data)
             .ok_or((ErrorCode::BadRequest, "data is not hexadecimal".to_string()))
             .and_then(|bytes| {
                 check_range(*offset, bytes.len() as u64)?;
                 let disk = check_disk(&disks, path, true)?;
-                write(disk, *offset, &bytes)
+                write(disk, writers, *offset, &bytes)
             }),
+        Request::Release { .. } => unreachable!("answered above"),
     };
     result.unwrap_or_else(|(code, detail)| error(code, detail))
 }
@@ -126,19 +139,39 @@ fn probe(disk: &Disk) -> Result<Response, Refusal> {
     })
 }
 
-fn read(disk: &Disk, offset: u64, len: u64) -> Result<Response, Refusal> {
-    let mut file = std::fs::File::open(&disk.path).map_err(io_error)?;
+/// A disk open for writing is read through the same device, so that the
+/// answer reflects what was written, whatever the OS caches.
+fn read(disk: &Disk, writers: &mut Writers, offset: u64, len: u64) -> Result<Response, Refusal> {
     let mut buffer = AlignedBuffer::new(len as usize, BLOCK as usize);
-    file.seek(SeekFrom::Start(offset)).map_err(io_error)?;
-    file.read_exact(buffer.as_mut_slice()).map_err(io_error)?;
+    if let Some(device) = writers.get_mut(&disk.path) {
+        device
+            .read_sector(offset, &mut buffer)
+            .map_err(|e| io_error(format!("{e:#}")))?;
+    } else {
+        let mut file = std::fs::File::open(&disk.path).map_err(io_error)?;
+        file.seek(SeekFrom::Start(offset)).map_err(io_error)?;
+        file.read_exact(buffer.as_mut_slice()).map_err(io_error)?;
+    }
     Ok(Response::Data {
         data: protocol::to_hex(buffer.as_slice()),
     })
 }
 
-/// Writes go through anubis-legit, which locks the disk's volumes on Windows.
-fn write(disk: &Disk, offset: u64, bytes: &[u8]) -> Result<Response, Refusal> {
-    let mut device = BlockDevice::open_disk(disk).map_err(|e| io_error(format!("{e:#}")))?;
+/// Writes go through anubis-legit, which unmounts the disk's volumes (locks
+/// them on Windows) when it opens the disk. The disk stays open for the
+/// next writes.
+fn write(
+    disk: &Disk,
+    writers: &mut Writers,
+    offset: u64,
+    bytes: &[u8],
+) -> Result<Response, Refusal> {
+    let device = match writers.entry(disk.path.clone()) {
+        std::collections::hash_map::Entry::Occupied(open) => open.into_mut(),
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            slot.insert(BlockDevice::open_disk(disk).map_err(|e| io_error(format!("{e:#}")))?)
+        }
+    };
     let mut buffer = AlignedBuffer::new(bytes.len(), BLOCK as usize);
     buffer.as_mut_slice().copy_from_slice(bytes);
     device
@@ -196,8 +229,9 @@ mod tests {
             offset: 0,
             data: "xyz".into(),
         };
+        let mut writers = Writers::new();
         assert!(matches!(
-            handle(&bad_hex),
+            handle(&bad_hex, &mut writers),
             Response::Error {
                 code: ErrorCode::BadRequest,
                 ..
@@ -209,11 +243,20 @@ mod tests {
             data: "00".repeat(512),
         };
         assert!(matches!(
-            handle(&short),
+            handle(&short, &mut writers),
             Response::Error {
                 code: ErrorCode::BadRequest,
                 ..
             }
         ));
+        assert!(writers.is_empty());
+    }
+
+    #[test]
+    fn releasing_a_disk_that_is_not_open_is_harmless() {
+        let release = Request::Release {
+            path: "/dev/none".into(),
+        };
+        assert_eq!(handle(&release, &mut Writers::new()), Response::Released);
     }
 }

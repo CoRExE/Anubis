@@ -56,6 +56,8 @@
   "legit.io.windows_size_failed": "DeviceIoControl failed (IOCTL_DISK_GET_LENGTH_INFO): {error}",
   "legit.io.system_disk": "{path} hosts the OS or this program: refused.",
   "legit.io.windows_lock_failed": "Cannot lock volume {path} ({error}). Close the programs using it and retry.",
+  "legit.io.unmount_failed": "Cannot unmount {volume} ({mount_point}): it is in use. Close the programs using it and retry. Details: {error}",
+  "legit.io.remount_failed": "Could not mount {volume} back ({error}). Unplug and plug the disk in again.",
   "legit.drives.location.removable": "[Removable/USB]",
   "legit.drives.location.internal": "[Internal]",
   "legit.drives.unknown": "Unknown Drive",

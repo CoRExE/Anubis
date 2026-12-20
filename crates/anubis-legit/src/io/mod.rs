@@ -6,6 +6,8 @@ use std::ptr::NonNull;
 #[cfg(unix)]
 mod sys_unix;
 #[cfg(unix)]
+mod unmount;
+#[cfg(unix)]
 use sys_unix::DeviceImpl;
 
 #[cfg(windows)]
@@ -68,9 +70,11 @@ impl BlockDevice {
 
     /// Opens a whole disk from the device list, refusing a system disk.
     ///
-    /// On Windows every volume of the disk is locked and dismounted first,
-    /// and stays locked until the device is dropped: Windows refuses raw
-    /// writes to the sectors of a mounted volume.
+    /// Every mounted volume of the disk is unmounted first, and mounted back
+    /// when the device is dropped: writing under a mounted filesystem
+    /// corrupts it. A volume in use stops the opening with a message that
+    /// names it. On Windows the volumes are locked and dismounted, and
+    /// Windows mounts them again on next access.
     pub fn open_disk(disk: &anubis_disk::Disk) -> Result<Self> {
         if disk.system {
             anyhow::bail!("{}", t!("legit.io.system_disk", path = disk.path));
