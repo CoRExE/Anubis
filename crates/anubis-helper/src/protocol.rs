@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped whenever a message changes shape.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// Offsets and lengths of raw access are multiples of this size: raw
 /// devices refuse unaligned access on macOS and Windows.
@@ -68,6 +68,9 @@ pub enum ErrorCode {
     NotAllowed,
     /// Misaligned, too long or malformed request.
     BadRequest,
+    /// macOS refused raw access: the helper's executable (Anubis) lacks
+    /// Full Disk Access. Administrator rights alone are not enough there.
+    DiskAccess,
     /// The operating system refused or failed the operation.
     Io,
 }

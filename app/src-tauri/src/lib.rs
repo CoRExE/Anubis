@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use anubis_helper::protocol::{ErrorCode, Request, Response};
 use anubis_helper::{Helper, LaunchError};
 use anubis_i18n::t;
 use serde::Serialize;
@@ -49,34 +50,70 @@ fn host_info() -> HostInfo {
 #[derive(Default)]
 struct HelperState(Arc<Mutex<Option<Helper>>>);
 
-/// Makes sure raw disk access is available, showing the system prompt the
-/// first time. Fails with `"denied"` when the user refuses, `"failed"` when
-/// the prompt or the helper could not start (the details go to the log).
+/// Checks raw access to a disk, starting the helper the first time (with
+/// the system prompt). Fails with:
+/// - `"denied"`: the user refused the prompt;
+/// - `"disk_access"`: macOS refused raw access because Anubis lacks Full
+///   Disk Access; the matching pane of System Settings is opened;
+/// - `"failed"`: the helper could not start or the disk could not be
+///   opened (the details go to the log).
 #[tauri::command]
-async fn request_privileges(state: tauri::State<'_, HelperState>) -> Result<(), String> {
+async fn probe_disk(path: String, state: tauri::State<'_, HelperState>) -> Result<(), String> {
     let slot = state.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut helper = slot.lock().unwrap_or_else(|e| e.into_inner());
-        if helper.is_some() {
-            return Ok(());
+        if helper.is_none() {
+            *helper = Some(Helper::start(t!("helper.prompt")).map_err(|e| match e {
+                LaunchError::Denied => "denied".to_string(),
+                LaunchError::Failed(detail) => {
+                    eprintln!("[anubis] helper failed to start: {detail}");
+                    "failed".to_string()
+                }
+            })?);
         }
-        match Helper::start(t!("helper.prompt")) {
-            Ok(h) => {
-                *helper = Some(h);
-                Ok(())
+        let Some(running) = helper.as_mut() else {
+            return Err("failed".to_string());
+        };
+        match running.request(&Request::Probe { path: path.clone() }) {
+            Ok(Response::Probed { .. }) => Ok(()),
+            Ok(Response::Error {
+                code: ErrorCode::DiskAccess,
+                ..
+            }) => {
+                // A helper started before the access is granted keeps the
+                // refusal: the next attempt starts a new one.
+                *helper = None;
+                open_full_disk_access_settings();
+                Err("disk_access".to_string())
             }
-            Err(LaunchError::Denied) => Err("denied".to_string()),
-            Err(LaunchError::Failed(detail)) => {
-                eprintln!("[anubis] helper failed to start: {detail}");
+            Ok(other) => {
+                eprintln!("[anubis] probe of {path}: {other:?}");
+                Err("failed".to_string())
+            }
+            Err(e) => {
+                // The helper is gone: the next attempt starts a new one.
+                eprintln!("[anubis] helper lost: {e}");
+                *helper = None;
                 Err("failed".to_string())
             }
         }
     })
     .await
     .map_err(|e| {
-        eprintln!("[anubis] helper launch task: {e}");
+        eprintln!("[anubis] probe task: {e}");
         "failed".to_string()
     })?
+}
+
+/// Opens Privacy & Security ▸ Full Disk Access in System Settings.
+fn open_full_disk_access_settings() {
+    #[cfg(target_os = "macos")]
+    if let Err(e) = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+        .spawn()
+    {
+        eprintln!("[anubis] cannot open System Settings: {e}");
+    }
 }
 
 /// The UI's strings: the active language's catalog and the English one it falls back to.
@@ -129,7 +166,7 @@ pub fn run() {
             host_info,
             i18n_catalog,
             set_language,
-            request_privileges
+            probe_disk
         ])
         .run(tauri::generate_context!())
         .expect("error while running Anubis");
