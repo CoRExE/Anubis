@@ -127,8 +127,29 @@ fn check_range(offset: u64, len: u64) -> Result<(), Refusal> {
     Ok(())
 }
 
-fn io_error(e: impl std::fmt::Display) -> Refusal {
-    (ErrorCode::Io, e.to_string())
+fn io_error(e: std::io::Error) -> Refusal {
+    (refusal_code(&e), e.to_string())
+}
+
+/// An error from anubis-legit: the OS error it wraps, if any, decides the code.
+fn device_error(e: anyhow::Error) -> Refusal {
+    let code = e
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<std::io::Error>())
+        .map_or(ErrorCode::Io, refusal_code);
+    (code, format!("{e:#}"))
+}
+
+/// On macOS, `EPERM` on a raw disk means missing Full Disk Access: the helper
+/// runs as root, and macOS checks its own executable, not the app that
+/// started it.
+fn refusal_code(e: &std::io::Error) -> ErrorCode {
+    // EPERM is 1 on macOS; libc is not a dependency on Windows.
+    if cfg!(target_os = "macos") && e.raw_os_error() == Some(1) {
+        ErrorCode::DiskAccess
+    } else {
+        ErrorCode::Io
+    }
 }
 
 /// Reads open the device read-only: no lock, no unmount.
@@ -146,7 +167,7 @@ fn read(disk: &Disk, writers: &mut Writers, offset: u64, len: u64) -> Result<Res
     if let Some(device) = writers.get_mut(&disk.path) {
         device
             .read_sector(offset, &mut buffer)
-            .map_err(|e| io_error(format!("{e:#}")))?;
+            .map_err(device_error)?;
     } else {
         let mut file = std::fs::File::open(&disk.path).map_err(io_error)?;
         file.seek(SeekFrom::Start(offset)).map_err(io_error)?;
@@ -169,14 +190,12 @@ fn write(
     let device = match writers.entry(disk.path.clone()) {
         std::collections::hash_map::Entry::Occupied(open) => open.into_mut(),
         std::collections::hash_map::Entry::Vacant(slot) => {
-            slot.insert(BlockDevice::open_disk(disk).map_err(|e| io_error(format!("{e:#}")))?)
+            slot.insert(BlockDevice::open_disk(disk).map_err(device_error)?)
         }
     };
     let mut buffer = AlignedBuffer::new(bytes.len(), BLOCK as usize);
     buffer.as_mut_slice().copy_from_slice(bytes);
-    device
-        .write_sector(offset, &buffer)
-        .map_err(|e| io_error(format!("{e:#}")))?;
+    device.write_sector(offset, &buffer).map_err(device_error)?;
     Ok(Response::Written)
 }
 
@@ -250,6 +269,26 @@ mod tests {
             }
         ));
         assert!(writers.is_empty());
+    }
+
+    #[test]
+    fn missing_full_disk_access_is_told_apart_on_macos() {
+        let eperm = std::io::Error::from_raw_os_error(1);
+        let expected = if cfg!(target_os = "macos") {
+            ErrorCode::DiskAccess
+        } else {
+            ErrorCode::Io
+        };
+        assert_eq!(refusal_code(&eperm), expected);
+        // Wrapped by anubis-legit with context, the OS error still decides.
+        let wrapped = anyhow::Error::new(eperm).context("cannot open /dev/rdisk4");
+        assert_eq!(device_error(wrapped).0, expected);
+        let other = std::io::Error::from_raw_os_error(5);
+        assert_eq!(refusal_code(&other), ErrorCode::Io);
+        assert_eq!(
+            device_error(anyhow::anyhow!("no OS error")).0,
+            ErrorCode::Io
+        );
     }
 
     #[test]
