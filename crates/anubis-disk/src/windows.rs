@@ -10,7 +10,7 @@ const SCRIPT: &str = "$ErrorActionPreference = 'SilentlyContinue'; \
 [pscustomobject]@{ \
   disks = @(Get-Disk | Select-Object Number, FriendlyName, Size, @{n='BusType'; e={[string]$_.BusType}}); \
   partitions = @(Get-Partition | Select-Object DiskNumber, PartitionNumber, Size, AccessPaths); \
-  volumes = @(Get-Volume | Select-Object Path, FileSystem, FileSystemLabel) \
+  volumes = @(Get-Volume | Select-Object Path, FileSystem, FileSystemLabel, SizeRemaining) \
 } | ConvertTo-Json -Depth 4 -Compress";
 
 #[cfg(target_os = "windows")]
@@ -106,6 +106,10 @@ fn partition(p: &Value, disk: u64, volumes: &[&Value]) -> Partition {
             .and_then(|f| normalize_fs(&f)),
         label: volume.and_then(|v| str_field(v, "FileSystemLabel")),
         mount_points,
+        // An unreadable volume has no filesystem and reports 0 bytes free.
+        free_bytes: volume
+            .filter(|v| str_field(v, "FileSystem").is_some() && !v["SizeRemaining"].is_null())
+            .map(|v| u64_field(v, "SizeRemaining")),
         volumes: Vec::new(),
     }
 }
@@ -180,6 +184,7 @@ mod tests {
         assert_eq!(p.filesystem.as_deref(), Some("exfat"));
         assert_eq!(p.label.as_deref(), Some("KEY"));
         assert_eq!(p.mount_points, [r"E:\"]);
+        assert_eq!(p.free_bytes, Some(12_884_901_888));
     }
 
     /// With a single disk and partition, older PowerShell may emit objects instead of arrays.

@@ -75,6 +75,8 @@ pub struct Partition {
     pub filesystem: Option<String>,
     pub label: Option<String>,
     pub mount_points: Vec<String>,
+    /// Space the mounted filesystems report as free, `None` when nothing is mounted.
+    pub free_bytes: Option<u64>,
     /// Volumes stacked on the partition: APFS volumes, LUKS or LVM layers.
     pub volumes: Vec<Volume>,
 }
@@ -100,6 +102,60 @@ impl Disk {
                 .map(String::as_str)
         })
     }
+
+    /// The names the user knows the disk by: the labels of its volumes, as
+    /// Finder or Explorer show them, without the OS's service volumes (EFI,
+    /// recovery…). Empty when nothing is labelled.
+    pub fn volume_names(&self) -> Vec<&str> {
+        self.partitions
+            .iter()
+            .flat_map(|p| {
+                std::iter::once((&p.label, &p.mount_points))
+                    .chain(p.volumes.iter().map(|v| (&v.label, &v.mount_points)))
+            })
+            .filter(|(_, mounts)| !mounts.iter().any(|m| m.starts_with("/System/Volumes/")))
+            .filter_map(|(label, _)| label.as_deref())
+            .filter(|label| !is_service_label(label))
+            .collect()
+    }
+
+    /// Filesystem of the largest partition that has one.
+    pub fn main_filesystem(&self) -> Option<&str> {
+        self.partitions
+            .iter()
+            .filter(|p| p.filesystem.is_some())
+            .max_by_key(|p| p.size_bytes)
+            .and_then(|p| p.filesystem.as_deref())
+    }
+
+    /// Total size and free space of the partitions whose free space is known,
+    /// `None` when no filesystem of the disk is mounted.
+    pub fn measured_space(&self) -> Option<(u64, u64)> {
+        self.partitions
+            .iter()
+            .filter_map(|p| Some((p.size_bytes, p.free_bytes?.min(p.size_bytes))))
+            .reduce(|a, b| (a.0 + b.0, a.1 + b.1))
+    }
+}
+
+/// Labels of the volumes an OS creates for itself and hides from the user.
+fn is_service_label(label: &str) -> bool {
+    const SERVICE: [&str; 13] = [
+        "efi",
+        "esp",
+        "system reserved",
+        "réservé au système",
+        "recovery",
+        "récupération",
+        "winre",
+        "preboot",
+        "update",
+        "vm",
+        "xart",
+        "hardware",
+        "iscpreboot",
+    ];
+    SERVICE.contains(&label.trim().to_lowercase().as_str())
 }
 
 /// Lists the whole disks of the machine, with the system disks flagged.
@@ -107,6 +163,8 @@ impl Disk {
 /// Returns an empty list when the platform tool is missing or fails.
 pub fn list_disks() -> Vec<Disk> {
     let mut disks = platform_disks();
+    #[cfg(unix)]
+    measure_free_space(&mut disks);
     mark_system(&mut disks, &protected_targets());
     disks
 }
@@ -129,6 +187,42 @@ fn platform_disks() -> Vec<Disk> {
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 fn platform_disks() -> Vec<Disk> {
     Vec::new()
+}
+
+/// Asks each mounted filesystem for its free space (Windows reports it with the volumes).
+#[cfg(unix)]
+fn measure_free_space(disks: &mut [Disk]) {
+    for p in disks.iter_mut().flat_map(|d| &mut d.partitions) {
+        let mut free = std::iter::once(&p.mount_points)
+            .chain(p.volumes.iter().map(|v| &v.mount_points))
+            .filter_map(|mounts| mounts.iter().find_map(|m| free_space(m)));
+        p.free_bytes = if p.filesystem.as_deref() == Some("apfs") {
+            // APFS volumes share the free space of their container.
+            free.next()
+        } else {
+            free.reduce(|a, b| a + b)
+        };
+    }
+}
+
+/// Free space available to the user on a mounted filesystem.
+#[cfg(unix)]
+fn free_space(mount: &str) -> Option<u64> {
+    let path = std::ffi::CString::new(mount).ok()?;
+    // macOS: `statvfs` counts blocks on 32 bits, `statfs` on 64.
+    #[cfg(target_os = "macos")]
+    {
+        let mut fs: libc::statfs = unsafe { std::mem::zeroed() };
+        let ok = unsafe { libc::statfs(path.as_ptr(), &mut fs) } == 0;
+        ok.then(|| fs.f_bavail * u64::from(fs.f_bsize))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let mut fs: libc::statvfs = unsafe { std::mem::zeroed() };
+        let ok = unsafe { libc::statvfs(path.as_ptr(), &mut fs) } == 0;
+        #[allow(clippy::unnecessary_cast)] // the types vary with the target
+        ok.then(|| fs.f_bavail as u64 * fs.f_frsize as u64)
+    }
 }
 
 /// Paths whose disk must never be wiped: the OS root and the running executable.
@@ -328,11 +422,58 @@ mod tests {
             "filesystem",
             "label",
             "mountPoints",
+            "freeBytes",
             "volumes",
         ] {
             assert!(part.get(key).is_some(), "missing partition {key}: {part}");
         }
         assert!(part["volumes"][0].get("mountPoints").is_some());
+    }
+
+    #[test]
+    fn names_are_the_labels_the_user_sees() {
+        let volume = |label: &str, mount: &str| Volume {
+            label: Some(label.into()),
+            mount_points: vec![mount.into()],
+            ..Default::default()
+        };
+        let mut mac = disk("disk0", &[]);
+        mac.partitions[0].volumes = vec![
+            volume("Macintosh HD", "/"),
+            volume("Macintosh HD - Data", "/System/Volumes/Data"),
+            volume("Recovery", "/Volumes/Recovery"),
+        ];
+        assert_eq!(mac.volume_names(), ["Macintosh HD"]);
+
+        let mut key = disk("disk4", &[]);
+        key.partitions[0].label = Some("EFI".into());
+        key.partitions.push(Partition {
+            label: Some("Mon Disque".into()),
+            ..Default::default()
+        });
+        assert_eq!(key.volume_names(), ["Mon Disque"]);
+        assert!(disk("blank", &[]).volume_names().is_empty());
+    }
+
+    #[test]
+    fn space_and_filesystem_come_from_the_known_partitions() {
+        let part = |size_bytes, fs: Option<&str>, free_bytes| Partition {
+            size_bytes,
+            filesystem: fs.map(str::to_string),
+            free_bytes,
+            ..Default::default()
+        };
+        let mut d = disk("sdb", &[]);
+        d.partitions = vec![
+            part(200, Some("fat"), None),
+            part(1000, Some("exfat"), Some(400)),
+            part(500, Some("ntfs"), Some(100)),
+            part(9000, None, None),
+        ];
+        assert_eq!(d.main_filesystem(), Some("exfat"));
+        assert_eq!(d.measured_space(), Some((1500, 500)));
+        d.partitions.truncate(1);
+        assert_eq!(d.measured_space(), None);
     }
 
     #[test]
@@ -370,6 +511,10 @@ mod tests {
                 .mount_points()
                 .any(|m| normalize_path(m) == normalize_path(&root))),
             "no system disk is mounted at {root}: {system:#?}"
+        );
+        assert!(
+            system.iter().any(|d| d.measured_space().is_some()),
+            "the free space of the system disk is unknown: {system:#?}"
         );
     }
 }

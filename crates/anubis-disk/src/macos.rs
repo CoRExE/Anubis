@@ -137,6 +137,7 @@ fn partition(
         filesystem,
         label: str_field(p, "VolumeName"),
         mount_points: str_field(p, "MountPoint").into_iter().collect(),
+        free_bytes: None,
         volumes,
         id,
     })
