@@ -18,7 +18,8 @@ A disk intervention terminal: explore volumes the host OS cannot read, check tha
 ## Run
 
 ```bash
-cargo run -p anubis                     # the app
+cargo run -p anubis                     # the app, on this machine's disks
+cargo run -p anubis -- --demo           # the app on simulated disks, for UI development
 cargo run -p anubis-legit               # the DiskLegit CLI (sudo for a real check)
 cargo run -p anubis-disk --example list_disks   # disks, partitions and mount points
 cargo run -p anubis-helper --example raw_block -- read <disk>   # raw access through the system prompt
@@ -28,7 +29,7 @@ The interface also opens in a browser, in demo mode: serve the repository root (
 
 ## Keyboard
 
-`↑↓ ←→` navigate · `⏎` confirm · `Esc` back · `1-3` menu shortcuts · `D` (menu) live system / demo · `L` (menu) language · `F3` frame counter
+`↑↓ ←→` navigate · `⏎` confirm · `Esc` back · `1-3` menu shortcuts · `R` (disk lists) scan again · `L` (menu) language · `F3` frame counter
 
 ## Language
 
@@ -36,6 +37,6 @@ English by default, whatever the system language. Press `L` in the menu to switc
 
 ## Status
 
-- Real: the disk list with partitions, filesystems and mount points, and the system disk lock (the disk of the OS and the disk Anubis runs from, every partition included). The interface still shows only the disks themselves.
+- Real: the disk list with partitions, filesystems and mount points, and the system disk lock (the disk of the OS and the disk Anubis runs from, every partition included). The interface shows each disk with its volume names, model, main filesystem, usage and support by the host.
 - Real: administrator rights, asked through the system prompt the first time a disk of this machine needs raw access, once per session.
-- Simulated: exploring, the authenticity check from the interface, wiping.
+- Simulated: exploring, the authenticity check from the interface, wiping. They only run on the simulated disks (`--demo` or a browser) and refuse a disk of this machine.

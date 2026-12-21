@@ -18,7 +18,8 @@ Terminal d'intervention disque : explorer des volumes illisibles nativement, vé
 ## Lancer
 
 ```bash
-cargo run -p anubis                     # l'application
+cargo run -p anubis                     # l'application, sur les disques de cette machine
+cargo run -p anubis -- --demo           # l'application sur des disques simulés, pour développer l'interface
 cargo run -p anubis-legit               # la CLI DiskLegit (sudo pour un vrai test)
 cargo run -p anubis-disk --example list_disks   # disques, partitions et points de montage
 cargo run -p anubis-helper --example raw_block -- read <disque>   # accès direct via l'invite du système
@@ -28,7 +29,7 @@ L'interface s'ouvre aussi dans un navigateur, en mode démo : servez la racine d
 
 ## Clavier
 
-`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `D` (menu) système réel / démo · `L` (menu) langue · `F3` compteur d'images
+`↑↓ ←→` naviguer · `⏎` valider · `Échap` retour · `1-3` accès direct au menu · `R` (listes de disques) actualiser · `L` (menu) langue · `F3` compteur d'images
 
 ## Langue
 
@@ -36,6 +37,6 @@ Anglais par défaut, quelle que soit la langue du système. `L` dans le menu pas
 
 ## État
 
-- Réel : liste des disques avec partitions, systèmes de fichiers et points de montage, et verrou du disque système (disque de l'OS et disque d'Anubis, toutes partitions comprises). L'interface n'affiche encore que les disques eux-mêmes.
+- Réel : liste des disques avec partitions, systèmes de fichiers et points de montage, et verrou du disque système (disque de l'OS et disque d'Anubis, toutes partitions comprises). L'interface affiche chaque disque avec le nom de ses volumes, son modèle, son système de fichiers principal, son occupation et sa prise en charge par le système.
 - Réel : droits administrateur, demandés par l'invite du système la première fois qu'un disque de cette machine a besoin d'un accès direct, une fois par session.
-- Simulé : exploration, vérification d'authenticité depuis l'interface, effacement.
+- Simulé : exploration, vérification d'authenticité depuis l'interface, effacement. Ces actions ne tournent que sur les disques simulés (`--demo` ou navigateur) et refusent un disque de cette machine.

@@ -100,7 +100,7 @@ kbd{font-family:var(--mono);color:var(--bg);background:var(--cy);padding:0 5px;m
 .mi.danger.sel>.bd::before,.mi.danger.sel>.bd::after{border-color:var(--mg)}
 
 /* ---------- Disk table ---------- */
-.dt-row{display:grid;grid-template-columns:52px 1.5fr 66px 50px 96px;gap:8px;padding:6px 8px;align-items:center;font-size:11.5px;position:relative;white-space:nowrap}
+.dt-row{display:grid;grid-template-columns:var(--idw,52px) 1.5fr 66px 50px 96px;gap:8px;padding:6px 8px;align-items:center;font-size:11.5px;position:relative;white-space:nowrap}
 .dt-row>span{overflow:hidden;text-overflow:ellipsis}
 .dt-head{color:var(--dim);font-size:9.5px;letter-spacing:.16em;border-bottom:1px solid var(--line)}
 .dt-row.sel{background:linear-gradient(90deg,rgba(25,243,255,.17),transparent);color:#fff}
@@ -184,10 +184,10 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bez
 
 <script>
 /* =====================================================================
-   ANUBIS — interface. In Tauri, the drive list and the system disk lock
-   come from Rust (anubis-legit); the actions (exploring, verifying,
-   wiping) stay simulated until their engines are wired in. Outside
-   Tauri (in a browser), everything runs in demo mode.
+   ANUBIS — interface. In Tauri, the disks and the system disk lock come
+   from Rust (anubis-disk). Exploring, verifying and wiping are still
+   simulated: they only run on the demo disks, shown in a browser or when
+   the app is started with --demo, and refuse a disk of this machine.
    ===================================================================== */
 const $=(s,r=document)=>r.querySelector(s);
 const h=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
@@ -236,15 +236,12 @@ async function switchLanguage(){
   else{applyCatalog(next,next==='en'?EN:await fetchCatalog(next),EN);
     try{localStorage.setItem(LANG_KEY,next)}catch{saved=false}}
   // Disk texts are built in the active language: rebuild them, keeping what was verified.
-  const relabel=(old,fresh)=>{const legit=Object.fromEntries((old||[]).map(d=>[d.id,d.legit]));fresh.forEach(d=>d.legit=legit[d.id]??d.legit);return fresh};
-  DEMO_DISKS=relabel(DEMO_DISKS,demoDisks());
-  if(RAW_DRIVES)REAL_DISKS=relabel(REAL_DISKS,RAW_DRIVES.map(adaptDrive));
-  setMode(mode);
+  const relabel=(old,fresh)=>{const legit=Object.fromEntries(old.map(d=>[d.id,d.legit]));fresh.forEach(d=>d.legit=legit[d.id]??d.legit);return fresh};
+  setDisks(relabel(DISKS,makeDisks()));
   return saved;
 }
 
 /* ---------------- Demo data ---------------- */
-let DEMO_DISKS=[];
 const demoDisks=()=>[
  {id:'disk0',name:'APPLE SSD AP1024Z',size:'1.00 TB',gb:1000,fs:'APFS',bus:'NVMe · '+T('ui.bus.internal'),used:.62,free:'380 GB',freeGb:380,sys:true,legit:'sys',host:['ok',T('ui.support.native_rw')],anubis:T('ui.driver.read',{fs:'apfs'}),rate:2.6},
  {id:'disk2',name:'SAMSUNG PORTABLE T7',size:'500 GB',gb:500,fs:'NTFS',bus:'USB-C 3.2',used:.41,free:'295 GB',freeGb:295,legit:'unk',host:['warn',T('ui.support.partial_ro')],anubis:T('ui.driver.read_write',{fs:'ntfs'}),rate:1.02},
@@ -269,25 +266,46 @@ const state={menuSel:0,diskSel:1,cleanSel:1};
 /* ---------------- Host system (Tauri bridge) ---------------- */
 const TAURI=window.__TAURI__;
 if(!TAURI)document.body.classList.add('web');   // browser: simulated window
-let DISKS=[],REAL_DISKS=null,RAW_DRIVES=null,HOST=null,mode='demo';
+/* The mode holds for the whole run: this machine's disks, or the demo ones when the app was
+   started with --demo (or in a browser). A failed probe shows no disk, never the demo ones. */
+let DISKS=[],RAW_DRIVES=[],HOST=null,demo=!TAURI;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);   // labels and models come from the devices: never trust them as HTML
 const fmtBytes=b=>{const u=['B','KB','MB','GB','TB','PB'];let i=0;while(b>=1000&&i<u.length-1){b/=1000;i++}return (i?b.toFixed(b<10?2:b<100?1:0):b)+' '+u[i]};
 const OSNAME={macos:'macOS',linux:'Linux',windows:'Windows'};
+const FSNAME={apfs:'APFS',ntfs:'NTFS',exfat:'exFAT',fat:'FAT',hfs:'HFS+',luks:'LUKS',lvm:'LVM',refs:'ReFS',btrfs:'Btrfs',xfs:'XFS'};
+// What the host reads by itself: [read / write, read-only]. Anything else is unsupported.
+const HOSTFS={
+  macos:[['apfs','hfs','exfat','fat'],['ntfs']],
+  windows:[['ntfs','refs','exfat','fat'],[]],
+  linux:[['ext2','ext3','ext4','btrfs','xfs','f2fs','ntfs','exfat','fat','luks','lvm','swap'],['hfs']],
+};
+function hostSupport(fs){
+  if(!fs)return ['warn',T('ui.support.no_fs')];
+  const [rw,ro]=HOSTFS[HOST?.os]||[[],[]];
+  return rw.includes(fs)?['ok',T('ui.support.native_rw')]:ro.includes(fs)?['warn',T('ui.support.partial_ro')]:['bad',T('ui.support.unsupported')];
+}
 function adaptDrive(d){
-  return {id:d.id,path:d.path,name:(d.model||d.id).toUpperCase(),size:fmtBytes(d.sizeBytes),gb:d.sizeBytes/1e9,
-    fs:'—',bus:T(d.removable?'ui.bus.external':'ui.bus.internal'),used:null,free:'—',freeGb:null,sys:d.system,legit:d.system?'sys':'unk',
-    host:['warn',T('ui.support.pending')],anubis:T('ui.driver.in_development'),rate:d.removable?.1:1.5,live:true};   // live = a disk of this machine (≠ real: the true capacity of a fake disk)
+  const known=d.freeBytes!=null&&d.measuredBytes>0,model=(d.model||d.id).toUpperCase();
+  return {id:d.id,path:d.path,name:esc(d.names.length?d.names.join(' + ').toUpperCase():model),model:d.names.length?esc(model):'',
+    size:fmtBytes(d.sizeBytes),gb:d.sizeBytes/1e9,fs:d.filesystem?esc(FSNAME[d.filesystem]||d.filesystem):'—',
+    bus:(['unknown','fabric'].includes(d.bus)?'':d.bus.toUpperCase()+' · ')+T(d.removable?'ui.bus.external':'ui.bus.internal'),
+    used:known?1-d.freeBytes/d.measuredBytes:null,free:known?fmtBytes(d.freeBytes):'—',freeGb:known?d.freeBytes/1e9:null,
+    sys:d.system,legit:d.system?'sys':'unk',host:hostSupport(d.filesystem),anubis:T('ui.driver.in_development'),
+    rate:d.removable?.1:1.5,live:true};   // live = a disk of this machine (≠ real: the true capacity of a fake disk)
 }
 const probe=TAURI
   ?Promise.all([TAURI.core.invoke('list_drives'),TAURI.core.invoke('host_info')])
-     .then(([d,hst])=>{HOST=hst;RAW_DRIVES=d;REAL_DISKS=d.map(adaptDrive);if(REAL_DISKS.length)mode='real'})
+     .then(([d,hst])=>{HOST=hst;RAW_DRIVES=d;demo=hst.demo})
      .catch(err=>console.error('[anubis] drive probe failed',err))
   :Promise.resolve();
-function setMode(m){
-  mode=(m==='real'&&REAL_DISKS&&REAL_DISKS.length)?'real':'demo';
-  DISKS=mode==='real'?REAL_DISKS:DEMO_DISKS;
-  state.diskSel=Math.min(state.diskSel,DISKS.length-1);
-  $('#hudstat').textContent=`${TN('ui.volumes',DISKS.length)} · ${T(mode==='real'?'ui.mode.real':'ui.mode.demo')}`;
+const makeDisks=()=>demo?demoDisks():RAW_DRIVES.map(adaptDrive);
+function setDisks(disks){
+  DISKS=disks;
+  state.diskSel=Math.max(0,Math.min(state.diskSel,DISKS.length-1));
+  $('#hudstat').textContent=`${TN('ui.volumes',DISKS.length)} · ${T(demo?'ui.mode.demo':'ui.mode.real')}`;
 }
+// Lists the disks again. What was verified is forgotten: an id can now name another disk.
+async function rescan(){RAW_DRIVES=await TAURI.core.invoke('list_drives');setDisks(makeDisks())}
 const sysIds=()=>DISKS.filter(d=>d.sys).map(d=>d.id).join(', ')||T('ui.none');
 const realOnly=msg=>{toast(msg);return true};
 // Raw access to a disk of this machine needs administrator rights: the
@@ -303,8 +321,8 @@ async function rawAccess(d){
     toast(T({denied:'ui.toast.priv_denied',disk_access:'ui.toast.disk_access'}[e]||'ui.toast.priv_failed'),1);return false}
 }
 const verifyLive=d=>rawAccess(d).then(ok=>ok&&toast(T('ui.toast.verify_live')));
-// Disks are known once the strings (demo disks) and the probe (real disks) are in.
-const probed=Promise.all([strings,probe]).then(()=>{DEMO_DISKS=demoDisks();setMode(mode)});
+// Disk texts need the strings, and the disks need the probe.
+const probed=Promise.all([strings,probe]).then(()=>setDisks(makeDisks()));
 
 /* ---------------- Text helpers ---------------- */
 function textNodes(root){
@@ -387,7 +405,7 @@ function burst(){
 let cur=null,busy=false,queued=null;
 /* Window size for each screen (logical px): the smallest that shows the screen
    comfortably. The window grows for disk work. */
-const tableH=()=>Math.min(640,Math.max(350,230+DISKS.length*27));
+const tableH=()=>Math.min(640,Math.max(410,230+DISKS.length*27));
 const SIZES=new Map([
   [Boot,[480,290]],[Menu,[440,290]],[Shutdown,[460,230]],
   [Explorer,()=>[860,tableH()]],[CleanPick,()=>[860,tableH()]],
@@ -409,7 +427,10 @@ async function fit(make){
     await win.setPosition(new dpi.PhysicalPosition(Math.round(cx-w*sf/2),Math.max(0,Math.round(cy-hh*sf/2))));
   }catch(err){console.error('[anubis] window resize failed',err)}
 }
+// Screens that only simulate their action: a disk of this machine never enters them.
+const SIMULATED=new Set([Browser,Legit,Wipe]);
 async function go(make,arg){
+  if(SIMULATED.has(make)&&(arg?.d||arg)?.live)return toast(T('ui.toast.simulated_only'),1);
   if(busy)return;busy=true;
   if(cur){cur.alive=false;cur.leave&&cur.leave();await disassemble(cur.el);cur.el.remove()}
   await fit(make);
@@ -519,7 +540,7 @@ function Menu(){
   const el=h(`<div class="screen menu">
     <div class="menu-head"><div class="logo" data-text="ANUBIS" data-ns>ANUBIS</div><div class="sub">${T('ui.menu.tagline')}</div></div>
     <div class="menu-list">${items.map((it,i)=>`<div class="mi panel${it.danger?' danger':''}" data-i="${i}"><span class="mk">${it.k}</span><div><div class="mt">${it.t}</div><div class="md">${it.d}</div></div><span class="arrow">▸</span></div>`).join('')}</div>
-    ${keys([['↑↓',T('ui.key.navigate')],['⏎',T('ui.key.select')],['1-3',T('ui.key.direct')],...(REAL_DISKS&&REAL_DISKS.length?[['D',T(mode==='real'?'ui.mode.demo':'ui.mode.real_short')]]:[]),['L',T('ui.key.language',{lang:LANG.toUpperCase()})]])}
+    ${keys([['↑↓',T('ui.key.navigate')],['⏎',T('ui.key.select')],['1-3',T('ui.key.direct')],['L',T('ui.key.language',{lang:LANG.toUpperCase()})]])}
   </div>`);
   const rows=[...el.querySelectorAll('.mi')];let sel=state.menuSel,locked=false;
   const paint=()=>rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));paint();
@@ -530,7 +551,6 @@ function Menu(){
     if(e.key==='ArrowUp')move(sel-1);else if(e.key==='ArrowDown')move(sel+1);
     else if(e.key==='Enter'||e.key===' ')pick();
     else if(/^[1-3]$/.test(e.key)){move(+e.key-1);pick()}
-    else if(e.key.toLowerCase()==='d'&&REAL_DISKS&&REAL_DISKS.length){setMode(mode==='real'?'demo':'real');toast(T(mode==='real'?'ui.toast.mode_real':'ui.toast.mode_demo'));go(Menu)}
     else if(e.key.toLowerCase()==='l'&&!locked){locked=true;
       switchLanguage().then(saved=>{toast(T(saved?'ui.toast.language':'ui.toast.language_unsaved'),!saved);go(Menu)})
         .catch(err=>{locked=false;console.error('[anubis] language switch failed',err)})}
@@ -539,39 +559,50 @@ function Menu(){
 
 /* =================================================================== DISK TABLE (shared) */
 function diskTable(){
+  if(!DISKS.length)return `<div class="empty">${T('ui.table.none')}</div>`;
   return `<div class="dt-row dt-head"><span>${T('ui.table.volume')}</span><span>${T('ui.table.model')}</span><span>${T('ui.table.capacity')}</span><span>${T('ui.table.fs')}</span><span>${T('ui.table.integrity')}</span></div>`+
-   DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}</span><span>${d.size}</span><span>${d.fs}</span><span><span class="badge ${LEGIT[d.legit][1]}">${T(LEGIT[d.legit][0])}</span></span></div>`).join('');
+   DISKS.map((d,i)=>`<div class="dt-row" data-i="${i}"><span class="id">${d.id}</span><span>${d.name}${d.model?` <span class="c-dim">· ${d.model}</span>`:''}</span><span>${d.size}</span><span>${d.fs}</span><span><span class="badge ${LEGIT[d.legit][1]}">${T(LEGIT[d.legit][0])}</span></span></div>`).join('');
 }
 function usage(d){if(d.used==null)return `<div class="ph"><span>${T('ui.usage.title')}</span><span>—</span></div><div class="sub2">${T('ui.usage.scan_required')}</div>`;return `<div class="ph"><span>${T('ui.usage.title')}</span><span>${Math.round(d.used*100)} %</span></div><div class="bar"><i style="width:${Math.max(1.5,d.used*100)}%"></i></div><div class="kv" style="margin-top:6px"><span>${T('ui.usage.free')}</span><b>${d.free}</b></div>`}
 function detailExplore(d){
   return `<div class="ph"><span>${T('ui.explore.detail')}</span><span>${d.id}</span></div>
-   <div class="big">${d.name}</div><div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
+   <div class="big">${d.name}</div>${d.model?`<div class="sub2">${d.model}</div>`:''}<div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
    <div class="sep"></div>${usage(d)}<div class="sep"></div>
    <div class="ph"><span>${T('ui.explore.support')}</span><span></span></div>
-   <div class="kv"><span>macOS</span><b class="${HOSTC[d.host[0]]}">${d.host[1]}</b><span>ANUBIS</span><b class="c-ok">${d.anubis}</b></div>
+   <div class="kv"><span>${OSNAME[HOST?.os]||'macOS'}</span><b class="${HOSTC[d.host[0]]}">${d.host[1]}</b><span>ANUBIS</span><b class="c-ok">${d.anubis}</b></div>
    ${d.sys?`<div class="warnbox">${T('ui.explore.warn_system')}</div>`:
      d.legit==='fake'?`<div class="warnbox">${T('ui.explore.warn_fake',{real:d.real})}</div>`:
      d.legit==='ok'?`<div class="okbox">${T('ui.explore.genuine')}</div>`:
      `<div class="warnbox am">${T('ui.explore.unverified')}</div>`}`;
 }
-function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back}){
+function tableScreen({title,crumb,detail,keyList,onEnter,onKey,back,self}){
+  const idWidth=Math.max(52,...DISKS.map(d=>d.id.length*7.5));   // "PhysicalDrive0" on Windows
+  if(!demo)keyList.splice(-1,0,['R',T('ui.key.rescan')]);
   const el=h(`<div class="screen">
     <div class="title-bar"><div class="t">${title}</div><div class="crumb">${crumb}</div></div>
-    <div class="split"><div class="panel"><div class="ph"><span>${T('ui.table.detected')}</span><span>${DISKS.length}</span></div>${diskTable()}</div><div class="panel" id="det"></div></div>
+    <div class="split"><div class="panel" style="--idw:${idWidth}px"><div class="ph"><span>${T('ui.table.detected')}</span><span>${DISKS.length}</span></div>${diskTable()}</div><div class="panel" id="det"></div></div>
     ${keys(keyList)}
   </div>`);
   const rows=[...el.querySelectorAll('.dt-row[data-i]')],det=$('#det',el);let sel=state.diskSel;
-  const paint=(anim)=>{rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));det.innerHTML=detail(DISKS[sel]);decorate(det);if(anim)scrambleAll(det,0,6,170)};
+  const paint=(anim)=>{rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));det.innerHTML=DISKS.length?detail(DISKS[sel]):'';decorate(det);if(anim)scrambleAll(det,0,6,170)};
   paint(false);
-  return {el,key(e){
+  let scanning=false;
+  const s={el,key(e){
+    if(e.key==='Escape')return go(back);
+    if(scanning)return;
+    if(e.key.toLowerCase()==='r'&&!demo){
+      scanning=true;toast(T('ui.toast.rescan'));
+      return rescan().then(()=>s.alive&&go(self)).catch(err=>{scanning=false;console.error('[anubis] rescan failed',err);toast(T('ui.toast.rescan_failed'),1)});
+    }
+    if(!DISKS.length)return;
     if(e.key==='ArrowUp'||e.key==='ArrowDown'){sel=(sel+(e.key==='ArrowUp'?-1:1)+rows.length)%rows.length;state.diskSel=sel;paint(true)}
     else if(e.key==='Enter')onEnter(DISKS[sel]);
-    else if(e.key==='Escape')go(back);
     else onKey&&onKey(e,DISKS[sel]);
   }};
+  return s;
 }
 function Explorer(){
-  return tableScreen({title:`<b>${T('ui.menu.explore')}</b> // ${T('ui.explore.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.explore')}`,detail:detailExplore,
+  return tableScreen({title:`<b>${T('ui.menu.explore')}</b> // ${T('ui.explore.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.explore')}`,detail:detailExplore,self:Explorer,
     keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.open')],['V',T('ui.key.verify')],['ESC',T('ui.key.back')]],
     onEnter:d=>d.live?realOnly(T('ui.toast.explore_live')):go(Browser,d),back:Menu,
     onKey:(e,d)=>{if(e.key.toLowerCase()==='v'){if(d.sys){toast(T('ui.toast.verify_system'),1);shake($('#det'))}
@@ -710,16 +741,16 @@ function Legit(arg){
 /* =================================================================== CLEAN */
 function detailClean(d){
   return `<div class="ph"><span>${T('ui.clean.target')}</span><span>${d.id}</span></div>
-   <div class="big">${d.name}</div><div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
+   <div class="big">${d.name}</div>${d.model?`<div class="sub2">${d.model}</div>`:''}<div class="sub2">${d.size} · ${d.fs} · ${d.bus}</div>
    <div class="sep"></div>${usage(d)}<div class="sep"></div>
    <div class="ph"><span>${T('ui.clean.modes')}</span><span></span></div>
-   <div class="kv"><span>${T('ui.clean.secure')}</span><b class="c-ok">${T('ui.clean.to_sanitize',{free:d.free})}</b><span>${T('ui.clean.full')}</span><b class="${d.sys?'c-bad':'c-ok'}">${d.sys?T('ui.clean.locked'):T('ui.clean.to_zero',{size:d.size})}</b></div>
+   <div class="kv"><span>${T('ui.clean.secure')}</span><b class="${d.freeGb==null?'c-warn':'c-ok'}">${d.freeGb==null?T('ui.clean.free_unknown'):T('ui.clean.to_sanitize',{free:d.free})}</b><span>${T('ui.clean.full')}</span><b class="${d.sys?'c-bad':'c-ok'}">${d.sys?T('ui.clean.locked'):T('ui.clean.to_zero',{size:d.size})}</b></div>
    ${d.sys?`<div class="warnbox">${T('ui.clean.warn_system')}</div>`:''}
    ${d.legit==='fake'?`<div class="warnbox">${T('ui.clean.warn_fake',{real:d.real})}</div>`:''}
    ${d.legit==='unk'?`<div class="warnbox am">${T('ui.clean.unverified')}</div>`:''}`;
 }
 function CleanPick(){
-  return tableScreen({title:`<b>${T('ui.menu.clean')}</b> // ${T('ui.clean.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.clean')}`,detail:detailClean,
+  return tableScreen({title:`<b>${T('ui.menu.clean')}</b> // ${T('ui.clean.pick')}`,crumb:`ANUBIS ▸ ${T('ui.menu.clean')}`,detail:detailClean,self:CleanPick,
     keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.choose')],['ESC',T('ui.key.back')]],back:Menu,
     onEnter:d=>{
       if(d.legit!=='unk')return go(CleanMode,d);          // verified, or the system disk (protected otherwise)
