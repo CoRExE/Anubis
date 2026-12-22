@@ -81,7 +81,7 @@ fn main() -> Result<()> {
             .progress_chars("##-"),
     );
     let report = checker::run_spot_check(&mut device, config.num_points, |ev| match ev {
-        checker::CheckEvent::PhaseStarted(phase) => pb.set_message(match phase {
+        checker::CheckEvent::PhaseStarted { phase } => pb.set_message(match phase {
             checker::Phase::Inject => t!("legit.check.phase.inject"),
             checker::Phase::Verify => t!("legit.check.phase.verify"),
             checker::Phase::Restore => t!("legit.check.phase.restore"),
@@ -108,6 +108,15 @@ fn main() -> Result<()> {
         t!("legit.cli.report.errors", errors = report.error_points)
     );
 
+    if report.restore_failures > 0 {
+        error!(
+            "{}",
+            t!(
+                "legit.cli.alert.restore_failed",
+                failed = report.restore_failures
+            )
+        );
+    }
     if report.failed_points > 0 {
         let true_cap_gb = report.true_capacity as f64 / 1_000_000_000.0;
         warn!("{}", t!("legit.cli.alert.fake"));

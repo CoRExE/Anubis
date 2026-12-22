@@ -36,6 +36,7 @@
   "legit.cli.alert.fake": "🚨 WARNING: This device is lying about its capacity! It is likely a fake storage drive (Spoofed Capacity).",
   "legit.cli.alert.true_capacity": "💥 ESTIMATED TRUE CAPACITY: {capacity_gb} GB",
   "legit.cli.alert.incomplete": "⚠️ The analysis is incomplete due to hardware input/output errors.",
+  "legit.cli.alert.restore_failed": "⚠️ {failed} points could not be restored: the original data at these places is lost.",
   "legit.cli.alert.legit": "✅ The device is LEGITIMATE. All declared capacity is physically present and functional.",
   "legit.check.points_min": "The number of verification points must be greater than 0.",
   "legit.check.zero_capacity": "The read disk capacity is 0 bytes.",

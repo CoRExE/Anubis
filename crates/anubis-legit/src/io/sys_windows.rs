@@ -48,11 +48,9 @@ fn lock_volume(path: &str) -> Result<File> {
         .with_context(|| t!("legit.io.windows_open_failed", path = path))?;
     control(&volume, FSCTL_LOCK_VOLUME)
         .and_then(|()| control(&volume, FSCTL_DISMOUNT_VOLUME))
-        .map_err(|e| {
-            anyhow::anyhow!(
-                "{}",
-                t!("legit.io.windows_lock_failed", path = path, error = e)
-            )
+        .map_err(|e| super::VolumeBusy {
+            volume: path.trim_start_matches(r"\\.\").to_string(),
+            message: t!("legit.io.windows_lock_failed", path = path, error = e),
         })?;
     Ok(volume)
 }

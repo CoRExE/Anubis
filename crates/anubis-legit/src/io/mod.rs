@@ -56,6 +56,16 @@ impl Drop for AlignedBuffer {
 unsafe impl Send for AlignedBuffer {}
 unsafe impl Sync for AlignedBuffer {}
 
+/// A volume of the disk is in use: it could not be unmounted (or locked, on
+/// Windows), and nothing was written.
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
+pub struct VolumeBusy {
+    /// What the user knows the volume by: its mount point, or its path.
+    pub volume: String,
+    message: String,
+}
+
 /// Represents a physical block device.
 pub struct BlockDevice {
     inner: DeviceImpl,

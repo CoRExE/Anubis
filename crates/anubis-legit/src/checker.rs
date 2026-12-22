@@ -2,17 +2,22 @@ use crate::io::{AlignedBuffer, BlockDevice};
 use anubis_i18n::t;
 use anyhow::Result;
 use fastrand::Rng;
+use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     pub total_points: u32,
     pub successful_points: u32,
     pub failed_points: u32,
     pub error_points: u32,
+    /// Points whose original content could not be written back.
+    pub restore_failures: u32,
     pub true_capacity: u64, // Estimated true capacity in bytes
 }
 
 /// The three phases of a spot check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Phase {
     Inject,
     Verify,
@@ -22,9 +27,12 @@ pub enum Phase {
 /// Progress events emitted while a spot check runs, so any front-end
 /// (CLI progress bar, GUI sector map...) can render it without the checker
 /// knowing how it is displayed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CheckEvent {
-    PhaseStarted(Phase),
+    PhaseStarted {
+        phase: Phase,
+    },
     /// A marker was written at this point (or the point failed with an I/O error).
     Injected {
         index: u32,
@@ -62,6 +70,7 @@ pub fn run_spot_check(
         successful_points: 0,
         failed_points: 0,
         error_points: 0,
+        restore_failures: 0,
         true_capacity: capacity, // By default, assume the reported capacity is correct
     };
 
@@ -88,7 +97,9 @@ pub fn run_spot_check(
     // will have overwritten the initial sectors before verification reads them.
 
     // --- PHASE 1: READ AND INJECT ---
-    on_event(CheckEvent::PhaseStarted(Phase::Inject));
+    on_event(CheckEvent::PhaseStarted {
+        phase: Phase::Inject,
+    });
     for i in 0..num_points {
         let mut offset = (i as u64) * step;
         offset -= offset % sector_size;
@@ -124,7 +135,9 @@ pub fn run_spot_check(
     }
 
     // --- PHASE 2: VERIFY CAPACITY ---
-    on_event(CheckEvent::PhaseStarted(Phase::Verify));
+    on_event(CheckEvent::PhaseStarted {
+        phase: Phase::Verify,
+    });
     for point in points.iter_mut() {
         if point.io_error {
             on_event(CheckEvent::Verified {
@@ -168,7 +181,9 @@ pub fn run_spot_check(
     // forward order would put A's real data back, then overwrite it with that
     // marker when restoring B. Restoring B first and A last leaves the real
     // data in X.
-    on_event(CheckEvent::PhaseStarted(Phase::Restore));
+    on_event(CheckEvent::PhaseStarted {
+        phase: Phase::Restore,
+    });
     for point in points.iter().rev() {
         // Restore every sector whose marker was written — including those whose
         // read-back failed in phase 2, otherwise the marker would stay on disk.
@@ -183,6 +198,7 @@ pub fn run_spot_check(
                 t!("legit.check.restore_failed", offset = point.offset)
             );
             failed = true;
+            report.restore_failures += 1;
         }
         on_event(CheckEvent::Restored {
             index: point.index,
@@ -198,4 +214,47 @@ pub fn run_spot_check(
     }
 
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file stands for a genuine disk. Skipped where the filesystem has no Direct I/O.
+    #[test]
+    fn a_genuine_device_passes_and_keeps_its_content() {
+        const POINTS: u32 = 64;
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let content: Vec<u8> = (0..1024 * 1024u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(file.path(), &content).unwrap();
+        let Ok(mut device) = BlockDevice::open(file.path().to_str().unwrap()) else {
+            println!("no Direct I/O here: skipped");
+            return;
+        };
+
+        let mut events = Vec::new();
+        let report = run_spot_check(&mut device, POINTS, |e| events.push(e)).unwrap();
+
+        assert_eq!(report.successful_points, POINTS);
+        assert_eq!(
+            (
+                report.failed_points,
+                report.error_points,
+                report.restore_failures
+            ),
+            (0, 0, 0)
+        );
+        assert_eq!(report.true_capacity, content.len() as u64);
+        // Three phases, and one event per point in each.
+        assert_eq!(events.len() as u32, 3 + 3 * POINTS);
+        assert_eq!(
+            events.last(),
+            Some(&CheckEvent::Restored {
+                index: 0,
+                failed: false
+            })
+        );
+        drop(device);
+        assert!(std::fs::read(file.path()).unwrap() == content, "restored");
+    }
 }

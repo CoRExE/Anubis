@@ -36,6 +36,7 @@
   "legit.cli.alert.fake": "🚨 ALERTE : Ce périphérique ment sur sa capacité ! Il s'agit probablement d'un faux composant (Spoofed Capacity).",
   "legit.cli.alert.true_capacity": "💥 CAPACITÉ RÉELLE ESTIMÉE : {capacity_gb} Go",
   "legit.cli.alert.incomplete": "⚠️ L'analyse est incomplète à cause d'erreurs d'entrée/sortie matérielles.",
+  "legit.cli.alert.restore_failed": "⚠️ {failed} points n'ont pas pu être restaurés : les données d'origine à ces endroits sont perdues.",
   "legit.cli.alert.legit": "✅ Le périphérique est LÉGITIME. Toute la capacité annoncée est physiquement présente et fonctionnelle.",
   "legit.check.points_min": "Le nombre de points doit être supérieur à 0.",
   "legit.check.zero_capacity": "La capacité du disque lue est de 0 octet.",
