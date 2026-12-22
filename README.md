@@ -39,4 +39,5 @@ English by default, whatever the system language. Press `L` in the menu to switc
 
 - Real: the disk list with partitions, filesystems and mount points, and the system disk lock (the disk of the OS and the disk Anubis runs from, every partition included). The interface shows each disk with its volume names, model, main filesystem, usage and support by the host.
 - Real: administrator rights, asked through the system prompt the first time a disk of this machine needs raw access, once per session.
-- Simulated: exploring, the authenticity check from the interface, wiping. They only run on the simulated disks (`--demo` or a browser) and refuse a disk of this machine.
+- Real: the authenticity check from the interface, with live progress and the real capacity of a counterfeit disk. It cannot be cancelled yet.
+- Simulated: exploring, wiping. They only run on the simulated disks (`--demo` or a browser) and refuse a disk of this machine.

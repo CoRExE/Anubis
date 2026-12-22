@@ -39,4 +39,5 @@ Anglais par défaut, quelle que soit la langue du système. `L` dans le menu pas
 
 - Réel : liste des disques avec partitions, systèmes de fichiers et points de montage, et verrou du disque système (disque de l'OS et disque d'Anubis, toutes partitions comprises). L'interface affiche chaque disque avec le nom de ses volumes, son modèle, son système de fichiers principal, son occupation et sa prise en charge par le système.
 - Réel : droits administrateur, demandés par l'invite du système la première fois qu'un disque de cette machine a besoin d'un accès direct, une fois par session.
-- Simulé : exploration, vérification d'authenticité depuis l'interface, effacement. Ces actions ne tournent que sur les disques simulés (`--demo` ou navigateur) et refusent un disque de cette machine.
+- Réel : vérification d'authenticité depuis l'interface, avec la progression en direct et la capacité réelle d'un disque contrefait. Elle ne peut pas encore être annulée.
+- Simulé : exploration, effacement. Ces actions ne tournent que sur les disques simulés (`--demo` ou navigateur) et refusent un disque de cette machine.
