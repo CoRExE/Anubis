@@ -79,6 +79,7 @@ fn partition(p: &Value) -> Partition {
         filesystem: str_field(p, "fstype").and_then(|f| normalize_fs(&f)),
         label: str_field(p, "label"),
         mount_points: mount_points(p),
+        free_bytes: None,
         volumes,
         id,
     }

@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use anubis_disk::Disk;
 use anubis_helper::protocol::{ErrorCode, Request, Response};
 use anubis_helper::{Helper, LaunchError};
 use anubis_i18n::t;
@@ -13,13 +14,57 @@ struct HostInfo {
     arch: String,
     /// Raw block access needs root / Administrator.
     privileged: bool,
+    /// Started with `--demo`: the UI shows simulated disks.
+    demo: bool,
+}
+
+/// Starts the interface on simulated disks, for UI development. The choice
+/// holds for the whole run: real and simulated disks are never mixed.
+const DEMO_FLAG: &str = "--demo";
+
+fn demo_mode() -> bool {
+    std::env::args().skip(1).any(|a| a == DEMO_FLAG)
+}
+
+/// A disk with what the UI shows first: the names the user knows, the main
+/// filesystem and the space measured on the mounted volumes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiskView {
+    names: Vec<String>,
+    filesystem: Option<String>,
+    /// Size of the partitions whose free space is known.
+    measured_bytes: Option<u64>,
+    free_bytes: Option<u64>,
+    #[serde(flatten)]
+    disk: Disk,
+}
+
+impl From<Disk> for DiskView {
+    fn from(disk: Disk) -> Self {
+        let space = disk.measured_space();
+        Self {
+            names: disk.volume_names().into_iter().map(String::from).collect(),
+            filesystem: disk.main_filesystem().map(String::from),
+            measured_bytes: space.map(|(size, _)| size),
+            free_bytes: space.map(|(_, free)| free),
+            disk,
+        }
+    }
 }
 
 /// Every disk of the machine with its partitions, volumes and mount points,
-/// serialized in camelCase for the UI (`sizeBytes`, `mountPoints`…).
+/// serialized in camelCase for the UI (`sizeBytes`, `mountPoints`…). Empty in
+/// demo mode.
 #[tauri::command]
-async fn list_drives() -> Vec<anubis_disk::Disk> {
+async fn list_drives() -> Vec<DiskView> {
+    if demo_mode() {
+        return Vec::new();
+    }
     anubis_disk::list_disks()
+        .into_iter()
+        .map(DiskView::from)
+        .collect()
 }
 
 #[tauri::command]
@@ -43,6 +88,7 @@ fn host_info() -> HostInfo {
         os_version,
         arch: std::env::consts::ARCH.to_string(),
         privileged,
+        demo: demo_mode(),
     }
 }
 
@@ -56,9 +102,14 @@ struct HelperState(Arc<Mutex<Option<Helper>>>);
 /// - `"disk_access"`: macOS refused raw access because Anubis lacks Full
 ///   Disk Access; the matching pane of System Settings is opened;
 /// - `"failed"`: the helper could not start or the disk could not be
-///   opened (the details go to the log).
+///   opened (the details go to the log). Always the case in demo mode, which
+///   never reaches a disk.
 #[tauri::command]
 async fn probe_disk(path: String, state: tauri::State<'_, HelperState>) -> Result<(), String> {
+    if demo_mode() {
+        eprintln!("[anubis] raw access is off in demo mode");
+        return Err("failed".to_string());
+    }
     let slot = state.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut helper = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -174,6 +225,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use std::collections::{BTreeSet, HashMap};
 
     const UI: &str = include_str!("../../ui/index.html");
@@ -193,6 +245,34 @@ mod tests {
 
     fn english() -> HashMap<String, String> {
         serde_json::from_str(anubis_i18n::Language::English.json()).unwrap()
+    }
+
+    /// The field names are the UI's contract.
+    #[test]
+    fn a_disk_view_adds_to_the_disk_what_the_ui_shows_first() {
+        let disk = Disk {
+            id: "disk4".into(),
+            path: "/dev/rdisk4".into(),
+            model: "DISK".into(),
+            size_bytes: 128,
+            bus: anubis_disk::Bus::Usb,
+            removable: true,
+            system: false,
+            partitions: vec![anubis_disk::Partition {
+                size_bytes: 120,
+                filesystem: Some("exfat".into()),
+                label: Some("Mon Disque".into()),
+                free_bytes: Some(100),
+                ..Default::default()
+            }],
+        };
+        let json = serde_json::to_value(DiskView::from(disk)).unwrap();
+        assert_eq!(json["names"], serde_json::json!(["Mon Disque"]));
+        assert_eq!(json["filesystem"], "exfat");
+        assert_eq!(json["measuredBytes"], 120);
+        assert_eq!(json["freeBytes"], 100);
+        assert_eq!(json["id"], "disk4");
+        assert_eq!(json["sizeBytes"], 128);
     }
 
     #[test]

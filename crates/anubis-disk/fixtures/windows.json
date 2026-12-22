@@ -27,6 +27,6 @@
     { "Path": "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-501f00000000}\\", "FileSystem": "NTFS", "FileSystemLabel": "Windows" },
     { "Path": "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-100000000000}\\", "FileSystem": "FAT32", "FileSystemLabel": "" },
     { "Path": "\\\\?\\Volume{3c0f8d8a-0000-0000-0000-50e0e8000000}\\", "FileSystem": "NTFS", "FileSystemLabel": "Recovery" },
-    { "Path": "\\\\?\\Volume{7a1b2c3d-0000-0000-0000-100000000000}\\", "FileSystem": "exFAT", "FileSystemLabel": "KEY" }
+    { "Path": "\\\\?\\Volume{7a1b2c3d-0000-0000-0000-100000000000}\\", "FileSystem": "exFAT", "FileSystemLabel": "KEY", "SizeRemaining": 12884901888 }
   ]
 }
