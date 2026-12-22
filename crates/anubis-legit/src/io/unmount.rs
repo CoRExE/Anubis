@@ -114,15 +114,16 @@ fn mount(volume: &Mounted) -> Result<()> {
 }
 
 fn busy(volume: &Mounted, error: anyhow::Error) -> anyhow::Error {
-    anyhow::anyhow!(
-        "{}",
-        t!(
+    super::VolumeBusy {
+        volume: volume.mount_points[0].clone(),
+        message: t!(
             "legit.io.unmount_failed",
             volume = volume.device,
             mount_point = volume.mount_points[0],
             error = format!("{error:#}")
-        )
-    )
+        ),
+    }
+    .into()
 }
 
 #[cfg(test)]

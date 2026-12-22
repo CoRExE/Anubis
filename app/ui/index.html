@@ -185,9 +185,10 @@ body.off #stage,body.off #hud,body.off #bg{animation:off .45s forwards cubic-bez
 <script>
 /* =====================================================================
    ANUBIS — interface. In Tauri, the disks and the system disk lock come
-   from Rust (anubis-disk). Exploring, verifying and wiping are still
-   simulated: they only run on the demo disks, shown in a browser or when
-   the app is started with --demo, and refuse a disk of this machine.
+   from Rust (anubis-disk), and the authenticity check runs in the helper
+   (anubis-legit). Exploring and wiping are still simulated: they only run
+   on the demo disks, shown in a browser or when the app is started with
+   --demo, and refuse a disk of this machine.
    ===================================================================== */
 const $=(s,r=document)=>r.querySelector(s);
 const h=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
@@ -236,7 +237,7 @@ async function switchLanguage(){
   else{applyCatalog(next,next==='en'?EN:await fetchCatalog(next),EN);
     try{localStorage.setItem(LANG_KEY,next)}catch{saved=false}}
   // Disk texts are built in the active language: rebuild them, keeping what was verified.
-  const relabel=(old,fresh)=>{const legit=Object.fromEntries(old.map(d=>[d.id,d.legit]));fresh.forEach(d=>d.legit=legit[d.id]??d.legit);return fresh};
+  const relabel=(old,fresh)=>{const was=Object.fromEntries(old.map(d=>[d.id,d]));fresh.forEach(d=>{const o=was[d.id];if(o)Object.assign(d,{legit:o.legit,real:o.real,realGb:o.realGb})});return fresh};
   setDisks(relabel(DISKS,makeDisks()));
   return saved;
 }
@@ -246,7 +247,7 @@ const demoDisks=()=>[
  {id:'disk0',name:'APPLE SSD AP1024Z',size:'1.00 TB',gb:1000,fs:'APFS',bus:'NVMe · '+T('ui.bus.internal'),used:.62,free:'380 GB',freeGb:380,sys:true,legit:'sys',host:['ok',T('ui.support.native_rw')],anubis:T('ui.driver.read',{fs:'apfs'}),rate:2.6},
  {id:'disk2',name:'SAMSUNG PORTABLE T7',size:'500 GB',gb:500,fs:'NTFS',bus:'USB-C 3.2',used:.41,free:'295 GB',freeGb:295,legit:'unk',host:['warn',T('ui.support.partial_ro')],anubis:T('ui.driver.read_write',{fs:'ntfs'}),rate:1.02},
  {id:'disk3',name:'SANDISK ULTRA FIT',size:'64 GB',gb:64,fs:'exFAT',bus:'USB 3.0',used:.18,free:'52.4 GB',freeGb:52.4,legit:'unk',host:['ok',T('ui.support.native_rw')],anubis:T('ui.driver.read_write',{fs:'exfat'}),rate:.13},
- {id:'disk4',name:'ULTRA FLASH PRO 2TB',size:'2.00 TB',gb:2000,fs:'ext4',bus:'USB 2.0',used:.012,free:'1.97 TB',freeGb:1976,legit:'unk',fake:true,real:'31.9 GB',host:['bad',T('ui.support.unsupported')],anubis:T('ui.driver.read',{fs:'ext4'}),rate:.021},
+ {id:'disk4',name:'ULTRA FLASH PRO 2TB',size:'2.00 TB',gb:2000,fs:'ext4',bus:'USB 2.0',used:.012,free:'1.97 TB',freeGb:1976,legit:'unk',fake:true,real:'31.9 GB',realGb:31.9,host:['bad',T('ui.support.unsupported')],anubis:T('ui.driver.read',{fs:'ext4'}),rate:.021},
 ];
 const LEGIT={sys:['ui.badge.system','c-dim'],unk:['ui.badge.unverified','c-warn'],ok:['ui.badge.genuine','c-ok'],fake:['ui.badge.counterfeit','c-bad']};
 const HOSTC={ok:'c-ok',warn:'c-warn',bad:'c-bad'};
@@ -315,12 +316,19 @@ let helperUp=false;
 async function rawAccess(d){
   if(!TAURI){toast(T('ui.toast.priv_failed'),1);return false}
   if(!helperUp&&!HOST?.privileged)toast(T('ui.toast.priv_waiting'));
-  try{await TAURI.core.invoke('probe_disk',{path:d.path});helperUp=true;return true}
+  try{await TAURI.core.invoke('probe_disk',{path:d.path});helperUp=true;$('#toast').style.display='none';return true}
   catch(e){
     helperUp=false;   // after a refusal the next attempt starts a new helper
-    toast(T({denied:'ui.toast.priv_denied',disk_access:'ui.toast.disk_access'}[e]||'ui.toast.priv_failed'),1);return false}
+    toast(diskError(e),1);return false}
 }
-const verifyLive=d=>rawAccess(d).then(ok=>ok&&toast(T('ui.toast.verify_live')));
+const diskError=e=>e?.code==='busy'?T('ui.toast.busy',{volume:e.volume}):T({denied:'ui.toast.priv_denied',disk_access:'ui.toast.disk_access'}[e?.code]||'ui.toast.priv_failed');
+// Rights are settled before the check screen opens. One request at a time.
+let asking=false;
+async function verifyLive(d,then){
+  if(asking)return;asking=true;
+  const from=cur,ok=await rawAccess(d).finally(()=>asking=false);
+  if(ok&&cur===from)go(Legit,{d,then});
+}
 // Disk texts need the strings, and the disks need the probe.
 const probed=Promise.all([strings,probe]).then(()=>setDisks(makeDisks()));
 
@@ -428,7 +436,7 @@ async function fit(make){
   }catch(err){console.error('[anubis] window resize failed',err)}
 }
 // Screens that only simulate their action: a disk of this machine never enters them.
-const SIMULATED=new Set([Browser,Legit,Wipe]);
+const SIMULATED=new Set([Browser,Wipe]);
 async function go(make,arg){
   if(SIMULATED.has(make)&&(arg?.d||arg)?.live)return toast(T('ui.toast.simulated_only'),1);
   if(busy)return;busy=true;
@@ -681,16 +689,17 @@ function Legit(arg){
           <span>${T('ui.legit.advertised')}</span><b>${d.size}</b>
           <span>${T('ui.legit.real')}</span><b id="s-real">—</b>
         </div>
-        <div class="legend"><span><i style="background:rgba(25,243,255,.15)"></i>${T('ui.legit.waiting')}</span><span><i style="background:#19f3ff"></i>${T('ui.legit.legend_marker')}</span><span><i style="background:#3dff9a"></i>${T('ui.legit.legend_valid')}</span><span><i style="background:#ff2a6d"></i>${T('ui.legit.legend_corrupted')}</span></div>
+        <div class="legend"><span><i style="background:rgba(25,243,255,.15)"></i>${T('ui.legit.waiting')}</span><span><i style="background:#19f3ff"></i>${T('ui.legit.legend_marker')}</span><span><i style="background:#3dff9a"></i>${T('ui.legit.legend_valid')}</span><span><i style="background:#ff2a6d"></i>${T('ui.legit.legend_corrupted')}</span><span><i style="background:#ffb800"></i>${T('ui.legit.legend_error')}</span></div>
         <div class="minilog" id="mlog" data-ns></div>
       </div>
     </div>
     <div id="res"></div>
-    ${keys([['ESC',T('ui.legit.back_after_restore')]])}
+    ${keys(d.live?[['⏎',T('ui.key.start')],['ESC',T('ui.key.cancel')]]:[['ESC',T('ui.legit.back_after_restore')]])}
   </div>`);
   const cv=$('canvas',el),g=cv.getContext('2d'),cells=new Uint8Array(N),glow=new Float32Array(N);
-  let done=false,restoreAt=-1;const s={el};
+  let done=false,started=!d.live,restoreAt=-1,next=CleanMode;const s={el};
   const set=(id,v)=>$('#'+id,el).textContent=v;
+  const count={pts:0,ok:0,bad:0,io:0};
   const log=m=>{const l=$('#mlog',el);l.innerHTML=(l.innerHTML+`<div>› ${m}</div>`).split('</div>').slice(-9).join('</div>')};
   function draw(){
     if(!s.alive)return;
@@ -699,7 +708,7 @@ function Legit(arg){
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     const cw=W/COLS,chh=H/ROWS,gap=Math.max(1,cw*.18);
     for(let i=0;i<N;i++){const x=(i%COLS)*cw,y=(i/COLS|0)*chh,st=cells[i];
-      g.fillStyle=st===0?'rgba(25,243,255,.10)':st===1?'#19f3ff':st===2?'#3dff9a':'#ff2a6d';
+      g.fillStyle=st===0?'rgba(25,243,255,.10)':st===1?'#19f3ff':st===2?'#3dff9a':st===3?'#ff2a6d':'#ffb800';
       g.globalAlpha=st===0?1:.55+.45*Math.min(1,glow[i]);g.fillRect(x+gap/2,y+gap/2,cw-gap,chh-gap);
       if(glow[i]>0){g.globalAlpha=glow[i]*.6;g.fillStyle='#fff';g.fillRect(x+gap/2,y+gap/2,cw-gap,chh-gap);glow[i]=Math.max(0,glow[i]-.04)}
     }
@@ -707,34 +716,84 @@ function Legit(arg){
     if(restoreAt>=0){const y=(restoreAt/COLS|0)*chh;g.fillStyle='rgba(255,255,255,.85)';g.fillRect(0,y,W,2);g.shadowColor='#fff';g.shadowBlur=14;g.fillRect(0,y,W,2);g.shadowBlur=0}
     requestAnimationFrame(draw);
   }
-  s.ready=async()=>{
-    draw();
+  const phases={
+    inject:()=>{set('phase',T('ui.legit.phase_inject'));log(T('ui.legit.log_backup'));log(d.live?T('ui.legit.log_write_live'):T('ui.legit.log_write',{seed:(Math.random()*1e9|0).toString(16)}))},
+    verify:()=>{set('phase',T('ui.legit.phase_verify'));log(T('ui.legit.log_reread'))},
+    restore:()=>{if(count.bad)log(`<span style="color:#ff2a6d">${T('ui.legit.log_overwritten',{n:count.bad})}</span>`);
+      set('phase',T('ui.legit.phase_restore'));log(T('ui.legit.log_restore'))},
+  };
+  const counters=()=>{set('s-pts',`${count.pts} / ${N}`);set('s-ok',count.ok);set('s-bad',count.bad);set('s-io',count.io)};
+  /* Demo disks: a simulated run. */
+  async function simulate(){
     const okAt=i=>!d.fake||i<16||Math.random()<.012;
-    set('phase',T('ui.legit.phase_inject'));log(T('ui.legit.log_backup'));log(T('ui.legit.log_write',{seed:(Math.random()*1e9|0).toString(16)}));
-    for(let i=0;i<N;i+=8){if(!s.alive)return;for(let j=i;j<i+8;j++){cells[j]=1;glow[j]=1}set('s-pts',`${i+8} / ${N}`);await sleep(7)}
-    set('phase',T('ui.legit.phase_verify'));log(T('ui.legit.log_reread'));
-    let ok=0,bad=0;
-    for(let i=0;i<N;i+=8){if(!s.alive)return;for(let j=i;j<i+8;j++){const k=okAt(j);cells[j]=k?2:3;glow[j]=1;k?ok++:bad++}set('s-ok',ok);set('s-bad',bad);await sleep(7)}
-    if(bad)log(`<span style="color:#ff2a6d">${T('ui.legit.log_overwritten',{n:bad})}</span>`);
-    set('phase',T('ui.legit.phase_restore'));log(T('ui.legit.log_restore'));
+    phases.inject();
+    for(let i=0;i<N;i+=8){if(!s.alive)return;for(let j=i;j<i+8;j++){cells[j]=1;glow[j]=1}count.pts=i+8;counters();await sleep(7)}
+    phases.verify();
+    for(let i=0;i<N;i+=8){if(!s.alive)return;for(let j=i;j<i+8;j++){const k=okAt(j);cells[j]=k?2:3;glow[j]=1;k?count.ok++:count.bad++}counters();await sleep(7)}
+    phases.restore();
     for(let i=N-1;i>=0;i-=COLS/2){if(!s.alive)return;restoreAt=i;for(let j=i;j>i-COLS/2&&j>=0;j--)glow[j]=.8;await sleep(28)}
-    restoreAt=-1;log(T('ui.legit.log_restored'));
-    done=true;
-    set('s-real',d.fake?'≈ '+d.real:d.size);
-    d.legit=d.fake?'fake':'ok';
-    const r=$('#res',el);
-    r.innerHTML=d.fake
-      ?`<div class="panel result bad"><div class="rt">${T('ui.legit.fake_title')}</div>${T('ui.legit.fake_body',{size:d.size,real:d.real})}</div>`
-      :`<div class="panel result good"><div class="rt">${T('ui.legit.genuine_title')}</div>${T('ui.legit.genuine_body',{n:N,size:d.size})}</div>`;
-    decorate(r);burst();r.animate([{opacity:0,transform:'scale(1,.05)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});scrambleAll(r,80,12,300);
+    return {verdict:d.fake?'fake':'ok',real:d.real,realGb:d.realGb,unrestored:0};
+  }
+  /* A disk of this machine: the events of anubis-legit, as they happen. */
+  async function runLive(){
+    let writing=false,dirty=false;
+    const channel=new TAURI.core.Channel();
+    channel.onmessage=ev=>{
+      const i=ev.index;
+      if(ev.kind==='phase_started'){writing=true;phases[ev.phase]();return}
+      if(ev.kind==='injected'){count.pts++;cells[i]=ev.io_error?4:1;if(ev.io_error)count.io++}
+      // A point that could not be written is reported again here: count it once.
+      else if(ev.kind==='verified'){if(ev.io_error){if(cells[i]!==4)count.io++;cells[i]=4}else if(ev.ok){count.ok++;cells[i]=2}else{count.bad++;cells[i]=3}}
+      else if(ev.kind==='restored')restoreAt=i;
+      glow[i]=1;
+      if(!dirty){dirty=true;requestAnimationFrame(()=>{dirty=false;counters()})}
+    };
+    try{
+      const rep=await TAURI.core.invoke('check_disk',{path:d.path,points:N,onEvent:channel});
+      return {verdict:rep.failed_points?'fake':rep.error_points?'incomplete':'ok',real:fmtBytes(rep.true_capacity),realGb:+(rep.true_capacity/1e9).toFixed(1),
+        errors:rep.error_points,unrestored:rep.restore_failures};
+    }catch(e){return {verdict:writing?'interrupted':'refused',error:e}}
+  }
+  function finish(r){
+    restoreAt=-1;done=true;counters();
+    const box=(good,title,body)=>`<div class="panel result ${good?'good':'bad'}"><div class="rt">${T(title)}</div>${body}</div>`;
+    const known=r.verdict==='ok'||r.verdict==='fake';
+    if(known){d.legit=r.verdict;if(r.verdict==='fake'){d.real=r.real;d.realGb=r.realGb}
+      set('s-real',r.verdict==='fake'?'≈ '+d.real:d.size)}
+    if(r.verdict==='refused'){helperUp=r.error?.code==='busy';set('phase',T('ui.legit.not_started'))}
+    else if(r.verdict==='interrupted'){helperUp=false;set('phase',T('ui.legit.stopped'))}
+    else{set('phase',T('ui.legit.done'));if(!r.unrestored)log(T('ui.legit.log_restored'))}
+    const lost=r.unrestored?` <b class="c-bad">${T('ui.legit.unrestored',{n:r.unrestored})}</b>`:'';
+    const res=$('#res',el);
+    res.innerHTML=
+      r.verdict==='fake'?box(0,'ui.legit.fake_title',T('ui.legit.fake_body',{size:d.size,real:d.real})+lost):
+      r.verdict==='ok'?box(!lost,'ui.legit.genuine_title',T('ui.legit.genuine_body',{n:N,size:d.size})+lost):
+      r.verdict==='incomplete'?box(0,'ui.legit.incomplete_title',T('ui.legit.incomplete_body',{n:r.errors})+lost):
+      r.verdict==='interrupted'?box(0,'ui.legit.interrupted_title',T('ui.legit.interrupted_body')):
+      box(0,'ui.legit.refused_title',esc(diskError(r.error)));
+    decorate(res);burst();res.animate([{opacity:0,transform:'scale(1,.05)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});scrambleAll(res,80,12,300);
+    next=known?CleanMode:CleanPick;
     $('.keys',el).outerHTML=keys(clean
-      ?[['⏎',T('ui.legit.continue_clean')],['ESC',T('ui.legit.change_target')]]
+      ?[...(known?[['⏎',T('ui.legit.continue_clean')]]:[]),['ESC',T('ui.legit.change_target')]]
       :[['⏎',T('ui.legit.back_volumes')],['ESC',T('ui.key.back')]]);
+  }
+  async function run(){started=true;const r=await(d.live?runLive():simulate());if(r&&s.alive)finish(r)}
+  s.ready=()=>{
+    draw();
+    if(!d.live)return run();
+    set('phase',T('ui.legit.ready'));
+    $('#res',el).innerHTML=`<div class="panel result bad"><div class="rt">${T('ui.legit.warn_title')}</div>${T('ui.legit.warn_body',{n:N})}</div>`;decorate($('#res',el));
   };
   s.key=e=>{if(e.key!=='Escape'&&e.key!=='Enter')return;
+    const back=clean?CleanPick:Explorer;
+    if(!started){
+      if(e.key==='Escape')return go(back);
+      $('#res',el).innerHTML='';$('.keys',el).outerHTML=keys([['ESC',T('ui.legit.back_after_restore')]]);
+      return run();
+    }
     if(!done)return toast(T('ui.toast.wait_restore'));
     if(!clean)return go(Explorer);
-    go(e.key==='Enter'?CleanMode:CleanPick,d)};
+    go(e.key==='Enter'?next:CleanPick,d)};
   return s;
 }
 
@@ -754,7 +813,7 @@ function CleanPick(){
     keyList:[['↑↓',T('ui.key.volume')],['⏎',T('ui.key.choose')],['ESC',T('ui.key.back')]],back:Menu,
     onEnter:d=>{
       if(d.legit!=='unk')return go(CleanMode,d);          // verified, or the system disk (protected otherwise)
-      if(d.live)return verifyLive(d);
+      if(d.live)return verifyLive(d,'clean');
       toast(T('ui.toast.check_required'));
       go(Legit,{d,then:'clean'});
     }});
@@ -798,7 +857,7 @@ function CleanConfirm({d,mode}){
     <div class="panel confirm${full?' result bad':''}">
       <div class="ph"><span>${T(full?'ui.confirm.irreversible':'ui.confirm.summary')}</span><span>${d.id}</span></div>
       <div class="big">${d.name}</div>
-      <div class="kv" style="margin:10px 0"><span>${T('ui.confirm.volume')}</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>${T('ui.confirm.zone')}</span><b>${full?(d.legit==='fake'?T('ui.confirm.zone_fake',{real:d.real}):T('ui.confirm.zone_whole')):T('ui.confirm.zone_free',{free:d.free})}</b><span>${T('ui.confirm.existing_files')}</span><b class="${full?'c-bad':'c-ok'}">${T(full?'ui.clean.destroyed':'ui.confirm.intact')}</b><span>${T('ui.confirm.eta')}</span><b>${eta((full?(d.legit==='fake'?31.9:d.gb):d.freeGb)/d.rate)}</b></div>
+      <div class="kv" style="margin:10px 0"><span>${T('ui.confirm.volume')}</span><b>${d.id} · ${d.size} · ${d.fs}</b><span>${T('ui.confirm.zone')}</span><b>${full?(d.legit==='fake'?T('ui.confirm.zone_fake',{real:d.real}):T('ui.confirm.zone_whole')):T('ui.confirm.zone_free',{free:d.free})}</b><span>${T('ui.confirm.existing_files')}</span><b class="${full?'c-bad':'c-ok'}">${T(full?'ui.clean.destroyed':'ui.confirm.intact')}</b><span>${T('ui.confirm.eta')}</span><b>${eta((full?(d.legit==='fake'?d.realGb:d.gb):d.freeGb)/d.rate)}</b></div>
       ${full?`<div style="color:#ffb3c8;margin-bottom:10px">${T('ui.confirm.full_warning')}</div>
       <div style="letter-spacing:.14em;font-size:10.5px;margin-bottom:6px">${T('ui.confirm.type_to_confirm',{id:`<span style="color:#fff">${d.id}</span>`})}</div>
       <div><span class="inp"><span id="typed" data-ns></span><span class="caret">█</span></span></div>`:
@@ -822,7 +881,7 @@ function eta(sec){if(!sec||!isFinite(sec))return '—';sec=Math.round(sec);const
 const FREE_SHADES=Array.from({length:24},(_,i)=>`rgba(25,243,255,${(.16+.14*i/23).toFixed(3)})`);
 function Wipe({d,mode}){
   const full=mode==='full',COLS=80,ROWS=48,N=COLS*ROWS;
-  const target=full?(d.legit==='fake'?31.9:d.gb):d.freeGb;
+  const target=full?(d.legit==='fake'?d.realGb:d.gb):d.freeGb;
   const el=h(`<div class="screen">
     <div class="title-bar${full?' red':''}"><div class="t"><b>${T(full?'ui.confirm.zeroing':'ui.confirm.secure_cleaning')}</b> // ${T('ui.wipe.running')}</div><div class="crumb">${d.id} · ${d.name} · ${T('ui.wipe.simulated')}</div></div>
     <div class="split">

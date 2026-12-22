@@ -4,7 +4,9 @@ use anubis_disk::Disk;
 use anubis_helper::protocol::{ErrorCode, Request, Response};
 use anubis_helper::{Helper, LaunchError};
 use anubis_i18n::t;
+use anubis_legit::checker::{CheckEvent, Report};
 use serde::Serialize;
+use tauri::ipc::Channel;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -96,64 +98,113 @@ fn host_info() -> HostInfo {
 #[derive(Default)]
 struct HelperState(Arc<Mutex<Option<Helper>>>);
 
-/// Checks raw access to a disk, starting the helper the first time (with
-/// the system prompt). Fails with:
-/// - `"denied"`: the user refused the prompt;
-/// - `"disk_access"`: macOS refused raw access because Anubis lacks Full
-///   Disk Access; the matching pane of System Settings is opened;
-/// - `"failed"`: the helper could not start or the disk could not be
-///   opened (the details go to the log). Always the case in demo mode, which
-///   never reaches a disk.
-#[tauri::command]
-async fn probe_disk(path: String, state: tauri::State<'_, HelperState>) -> Result<(), String> {
+/// Why a disk could not be reached; the UI has a message for each.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+enum DiskError {
+    /// The user refused the system prompt.
+    Denied,
+    /// macOS refused raw access because Anubis lacks Full Disk Access; the
+    /// matching pane of System Settings is opened.
+    DiskAccess,
+    /// A volume of the disk is in use: nothing was written.
+    Busy { volume: String },
+    /// Anything else; the details go to the log.
+    Failed,
+}
+
+/// Sends a request to the helper, starting it the first time (with the
+/// system prompt). `on_event` receives the progress of a check. Demo mode
+/// never reaches a disk: every request fails.
+async fn ask_helper(
+    state: &HelperState,
+    request: Request,
+    on_event: impl FnMut(CheckEvent) + Send + 'static,
+) -> Result<Response, DiskError> {
     if demo_mode() {
         eprintln!("[anubis] raw access is off in demo mode");
-        return Err("failed".to_string());
+        return Err(DiskError::Failed);
     }
     let slot = state.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut helper = slot.lock().unwrap_or_else(|e| e.into_inner());
         if helper.is_none() {
             *helper = Some(Helper::start(t!("helper.prompt")).map_err(|e| match e {
-                LaunchError::Denied => "denied".to_string(),
+                LaunchError::Denied => DiskError::Denied,
                 LaunchError::Failed(detail) => {
                     eprintln!("[anubis] helper failed to start: {detail}");
-                    "failed".to_string()
+                    DiskError::Failed
                 }
             })?);
         }
         let Some(running) = helper.as_mut() else {
-            return Err("failed".to_string());
+            return Err(DiskError::Failed);
         };
-        match running.request(&Request::Probe { path: path.clone() }) {
-            Ok(Response::Probed { .. }) => Ok(()),
+        match running.request_with_progress(&request, on_event) {
             Ok(Response::Error {
-                code: ErrorCode::DiskAccess,
-                ..
+                code,
+                detail,
+                volume,
             }) => {
-                // A helper started before the access is granted keeps the
-                // refusal: the next attempt starts a new one.
-                *helper = None;
-                open_full_disk_access_settings();
-                Err("disk_access".to_string())
+                eprintln!("[anubis] {request:?}: {detail}");
+                Err(match code {
+                    ErrorCode::DiskAccess => {
+                        // A helper started before the access is granted keeps the
+                        // refusal: the next attempt starts a new one.
+                        *helper = None;
+                        open_full_disk_access_settings();
+                        DiskError::DiskAccess
+                    }
+                    ErrorCode::Busy => DiskError::Busy {
+                        volume: volume.unwrap_or_default(),
+                    },
+                    _ => DiskError::Failed,
+                })
             }
-            Ok(other) => {
-                eprintln!("[anubis] probe of {path}: {other:?}");
-                Err("failed".to_string())
-            }
+            Ok(response) => Ok(response),
             Err(e) => {
                 // The helper is gone: the next attempt starts a new one.
                 eprintln!("[anubis] helper lost: {e}");
                 *helper = None;
-                Err("failed".to_string())
+                Err(DiskError::Failed)
             }
         }
     })
     .await
-    .map_err(|e| {
-        eprintln!("[anubis] probe task: {e}");
-        "failed".to_string()
-    })?
+    .unwrap_or_else(|e| {
+        eprintln!("[anubis] helper task: {e}");
+        Err(DiskError::Failed)
+    })
+}
+
+/// Checks raw access to a disk, without writing anything.
+#[tauri::command]
+async fn probe_disk(path: String, state: tauri::State<'_, HelperState>) -> Result<(), DiskError> {
+    ask_helper(&state, Request::Probe { path }, |_| {})
+        .await
+        .map(|_| ())
+}
+
+/// Runs the authenticity check on `points` checkpoints, with its progress on
+/// `on_event`. The original data is back in place when it returns.
+#[tauri::command]
+async fn check_disk(
+    path: String,
+    points: u32,
+    on_event: Channel<CheckEvent>,
+    state: tauri::State<'_, HelperState>,
+) -> Result<Report, DiskError> {
+    let forward = move |event| {
+        // A closed window must not stop the check.
+        let _ = on_event.send(event);
+    };
+    match ask_helper(&state, Request::Check { path, points }, forward).await? {
+        Response::Checked { report } => Ok(report),
+        other => {
+            eprintln!("[anubis] unexpected answer to a check: {other:?}");
+            Err(DiskError::Failed)
+        }
+    }
 }
 
 /// Opens Privacy & Security ▸ Full Disk Access in System Settings.
@@ -217,7 +268,8 @@ pub fn run() {
             host_info,
             i18n_catalog,
             set_language,
-            probe_disk
+            probe_disk,
+            check_disk
         ])
         .run(tauri::generate_context!())
         .expect("error while running Anubis");
@@ -245,6 +297,22 @@ mod tests {
 
     fn english() -> HashMap<String, String> {
         serde_json::from_str(anubis_i18n::Language::English.json()).unwrap()
+    }
+
+    /// The UI picks its message from the code.
+    #[test]
+    fn disk_errors_carry_a_code() {
+        let busy = DiskError::Busy {
+            volume: "/Volumes/KEY".into(),
+        };
+        assert_eq!(
+            serde_json::to_string(&busy).unwrap(),
+            r#"{"code":"busy","volume":"/Volumes/KEY"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&DiskError::DiskAccess).unwrap(),
+            r#"{"code":"disk_access"}"#
+        );
     }
 
     /// The field names are the UI's contract.

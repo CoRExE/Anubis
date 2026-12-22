@@ -23,6 +23,7 @@ anubis-i18n = { path = "../anubis-i18n" }
 anyhow = "1.0.102"
 fastrand = "2.4.1"
 libc = "0.2.186"
+serde = { version = "1", features = ["derive"] }
 thiserror = "2.0.18"
 tracing = "0.1.44"
 indicatif = { version = "0.18.4", optional = true }

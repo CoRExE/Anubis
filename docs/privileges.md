@@ -38,6 +38,8 @@ Whatever it is asked, the helper:
 
 Writes go through `anubis-legit`. The first write to a disk unmounts all its volumes (on Windows, locks and dismounts them); the disk then stays open for the next writes, and its volumes are mounted back on `release` or when the session ends. A volume in use, held open by a program, stops the write with a message that names it: nothing is written.
 
+The authenticity check runs entirely in the helper (`check`), which streams its progress. It keeps the original blocks in memory and writes them back at the end, so once started it **goes on until the disk is restored**, even when Anubis is closed or its terminal interrupted. Only one check at a time can run on a disk, even across two launches of Anubis: a second one would take the first one's test data for the original. A power cut or an unplugged disk can still leave test data behind.
+
 ## Options considered
 
 | Option | Kept? | Why |
