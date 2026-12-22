@@ -3,6 +3,8 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::time::{Duration, Instant};
 
+use anubis_legit::checker::CheckEvent;
+
 use crate::elevate::{self, LaunchError};
 use crate::protocol::{self, Hello, Request, Response};
 use crate::transport::{Listener, Stream};
@@ -74,16 +76,31 @@ impl Helper {
     /// Sends one request and waits for its answer. An error means the
     /// helper is gone: start a new one.
     pub fn request(&mut self, request: &Request) -> io::Result<Response> {
+        self.request_with_progress(request, |_| {})
+    }
+
+    /// Like [`Self::request`], passing on the progress events that come
+    /// before the answer of a [`Request::Check`].
+    pub fn request_with_progress(
+        &mut self,
+        request: &Request,
+        mut on_event: impl FnMut(CheckEvent),
+    ) -> io::Result<Response> {
         let mut line = serde_json::to_vec(request)?;
         line.push(b'\n');
         self.writer.write_all(&line)?;
         self.writer.flush()?;
 
-        let mut answer = String::new();
-        if self.reader.read_line(&mut answer)? == 0 {
-            return Err(io::ErrorKind::UnexpectedEof.into());
+        loop {
+            let mut answer = String::new();
+            if self.reader.read_line(&mut answer)? == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            match serde_json::from_str(&answer).map_err(io::Error::other)? {
+                Response::Progress { event } => on_event(event),
+                response => return Ok(response),
+            }
         }
-        serde_json::from_str(&answer).map_err(io::Error::other)
     }
 }
 

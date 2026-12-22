@@ -38,6 +38,8 @@ Quoi qu'on lui demande, le helper :
 
 Les écritures passent par `anubis-legit`. La première écriture sur un disque démonte tous ses volumes (sous Windows, les verrouille et les démonte) ; le disque reste ensuite ouvert pour les écritures suivantes, et ses volumes sont remontés sur `release` ou à la fin de la session. Un volume utilisé, tenu ouvert par un programme, arrête l'écriture avec un message qui le nomme : rien n'est écrit.
 
+La vérification d'authenticité tourne entièrement dans le helper (`check`), qui transmet sa progression. Il garde les blocs d'origine en mémoire et les réécrit à la fin : une fois lancée, elle **va jusqu'à la restauration du disque**, même si Anubis est fermé ou son terminal interrompu. Une seule vérification à la fois peut tourner sur un disque, même entre deux lancements d'Anubis : une seconde prendrait les données de test de la première pour les données d'origine. Une coupure de courant ou un disque débranché peut toujours laisser des données de test.
+
 ## Options étudiées
 
 | Option | Retenue ? | Pourquoi |

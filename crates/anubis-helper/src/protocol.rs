@@ -1,12 +1,14 @@
 //! Messages between Anubis and its helper: one JSON document per line.
 //!
 //! The helper speaks first with a [`Hello`]; then Anubis sends a
-//! [`Request`] and the helper answers each one with a [`Response`].
+//! [`Request`] and the helper answers each one with a [`Response`]. A
+//! [`Request::Check`] is answered by its progress first.
 
+use anubis_legit::checker::{CheckEvent, Report};
 use serde::{Deserialize, Serialize};
 
 /// Bumped whenever a message changes shape.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// Offsets and lengths of raw access are multiples of this size: raw
 /// devices refuse unaligned access on macOS and Windows.
@@ -14,6 +16,10 @@ pub const BLOCK: u64 = 4096;
 
 /// Largest read or write in one request.
 pub const MAX_LEN: u64 = 1 << 20;
+
+/// Most checkpoints in one authenticity check: their original content is
+/// kept in memory.
+pub const MAX_POINTS: u32 = 1 << 14;
 
 /// First message of the helper: proves it is the process Anubis started.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,6 +47,13 @@ pub enum Request {
     },
     /// Closes a disk opened for writing and mounts its volumes back.
     Release { path: String },
+    /// Runs the authenticity check on `points` checkpoints: a series of
+    /// [`Response::Progress`], then [`Response::Checked`] or an error.
+    /// Refused on a system disk.
+    ///
+    /// Once started, the check always goes on until the original data is
+    /// restored, even when Anubis is gone.
+    Check { path: String, points: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -55,9 +68,19 @@ pub enum Response {
     },
     Written,
     Released,
+    Progress {
+        event: CheckEvent,
+    },
+    /// The check is over, the disk closed and its volumes mounted back.
+    Checked {
+        report: Report,
+    },
     Error {
         code: ErrorCode,
         detail: String,
+        /// The volume in use, for [`ErrorCode::Busy`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        volume: Option<String>,
     },
 }
 
@@ -71,6 +94,8 @@ pub enum ErrorCode {
     /// macOS refused raw access: the helper's executable (Anubis) lacks
     /// Full Disk Access. Administrator rights alone are not enough there.
     DiskAccess,
+    /// A volume of the disk is in use: nothing was written.
+    Busy,
     /// The operating system refused or failed the operation.
     Io,
 }
@@ -116,6 +141,7 @@ mod tests {
         let resp = Response::Error {
             code: ErrorCode::NotAllowed,
             detail: "system disk".into(),
+            volume: None,
         };
         assert_eq!(
             serde_json::to_string(&resp).unwrap(),
@@ -128,5 +154,15 @@ mod tests {
             .unwrap(),
             r#"{"op":"release","path":"/dev/sdb"}"#
         );
+        let progress = Response::Progress {
+            event: CheckEvent::Verified {
+                index: 7,
+                ok: true,
+                io_error: false,
+            },
+        };
+        let json = r#"{"status":"progress","event":{"kind":"verified","index":7,"ok":true,"io_error":false}}"#;
+        assert_eq!(serde_json::to_string(&progress).unwrap(), json);
+        assert_eq!(serde_json::from_str::<Response>(json).unwrap(), progress);
     }
 }
